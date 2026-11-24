@@ -1,0 +1,109 @@
+
+{% extends "base.html" %}
+{% load i18n %}
+{% load socialaccount %}
+{% block title %}Create Account | Neat Designs{% endblock %}
+
+{% block content %}
+
+<section class="auth-section">
+    <div class="auth-container">
+
+        <div class="auth-brand-panel">
+            <div class="auth-brand">
+                <span class="auth-brand-name">Neat</span>
+                <span class="auth-brand-subtitle">DESIGNS</span>
+            </div>
+
+            <p class="auth-tagline">
+                Designing Elegance.<br>
+                Tailored for You.
+            </p>
+
+            <p class="auth-description">
+                Discover your style, explore our collections
+                and enjoy a seamless shopping experience.
+            </p>
+        </div>
+
+        <div class="auth-form-panel">
+
+            <div class="auth-heading">
+                <span class="eyebrow">JOIN OUR COMMUNITY</span>
+                <h1>Create Account</h1>
+                <p>Enter your details to get started.</p>
+            </div>
+
+            <form method="post"
+                  action="{% url 'account_signup' %}"
+                  class="auth-form">
+
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="form-errors">
+                        {% for error in form.non_field_errors %}
+                            <p>{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% for field in form %}
+                    {% if field.is_hidden %}
+                        {{ field }}
+                    {% else %}
+                        <div class="form-group">
+                            <label for="{{ field.id_for_label }}">
+                                {{ field.label }}
+                            </label>
+
+                            {{ field }}
+
+                            {% if field.help_text %}
+                                <small class="field-help">
+                                    {{ field.help_text }}
+                                </small>
+                            {% endif %}
+
+                            {% for error in field.errors %}
+                                <small class="field-error">
+                                    {{ error }}
+                                </small>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+
+                {% if redirect_field %}
+                    {{ redirect_field }}
+                {% endif %}
+
+                <button type="submit" class="auth-submit">
+                    Create My Account
+                </button>
+
+                <div class="social-login">
+                    <p>Or continue with</p>
+
+                    <a href="{% provider_login_url 'google' %}" class="google-login-btn">
+                        Continue with Google
+                    </a>
+                </div>
+
+            </form>
+
+            <div class="auth-divider">
+                <span>ALREADY A MEMBER?</span>
+            </div>
+
+            <p class="auth-register">
+                Already have an account?
+                <a href="{% url 'account_login' %}">Sign in</a>
+            </p>
+
+        </div>
+
+    </div>
+</section>
+
+{% endblock %}
