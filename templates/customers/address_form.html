@@ -1,0 +1,90 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}{{ title }} | Neat Designs{% endblock %}
+
+{% block account_content %}
+<div class="account-page-heading">
+    <div>
+        <span class="account-eyebrow">YOUR ACCOUNT</span>
+        <h1>{{ title }}</h1>
+        <p>Add or update the delivery information for your orders.</p>
+    </div>
+</div>
+
+<section class="account-section">
+    <div class="account-form-card">
+        <form method="post" class="account-form">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="form-error">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div class="account-form-grid">
+
+                <div class="form-field">
+                    <label for="{{ form.label.id_for_label }}">Address label</label>
+                    {{ form.label }}
+                    {% for error in form.label.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.recipient_name.id_for_label }}">Recipient name</label>
+                    {{ form.recipient_name }}
+                    {% for error in form.recipient_name.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.recipient_phone.id_for_label }}">Recipient phone</label>
+                    {{ form.recipient_phone }}
+                    {% for error in form.recipient_phone.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.county.id_for_label }}">County</label>
+                    {{ form.county }}
+                    {% for error in form.county.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.town.id_for_label }}">Town</label>
+                    {{ form.town }}
+                    {% for error in form.town.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.estate.id_for_label }}">Estate / Area</label>
+                    {{ form.estate }}
+                    {% for error in form.estate.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+            </div>
+
+            <div class="account-form-actions">
+                <a href="{% url 'customers:address_list' %}" class="address-cancel-link">
+                    Cancel
+                </a>
+
+                <button type="submit" class="account-save-button">
+                    Save Address
+                </button>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

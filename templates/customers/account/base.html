@@ -1,0 +1,170 @@
+
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}My Account | Neat Designs{% endblock %}
+
+{% block content %}
+<div class="account-layout">
+
+    <!-- Mobile header -->
+    <header class="account-mobile-header">
+        <a href="{% url 'home' %}" class="account-brand">
+            NEAT DESIGNS
+        </a>
+
+        <button
+            class="account-menu-toggle"
+            id="accountMenuToggle"
+            type="button"
+            aria-label="Open account navigation"
+            aria-expanded="false"
+            aria-controls="accountSidebar"
+        >
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+    </header>
+
+    <!-- Mobile overlay -->
+    <div class="account-overlay" id="accountOverlay"></div>
+
+    <!-- Sidebar -->
+    <aside class="account-sidebar" id="accountSidebar">
+
+        <a href="{% url 'home' %}" class="account-brand sidebar-brand">
+            NEAT DESIGNS
+            <span>MY ACCOUNT</span>
+        </a>
+
+        <div class="account-user">
+            <div class="account-avatar">
+                {{ request.user.first_name|default:request.user.email|first|upper }}
+            </div>
+
+            <div class="account-user-info">
+                <strong>
+                    {{ request.user.get_full_name|default:request.user.email }}
+                </strong>
+                <small>{{ request.user.email }}</small>
+            </div>
+        </div>
+
+        <nav class="account-navigation" aria-label="Account navigation">
+
+            <span class="account-nav-label">ACCOUNT</span>
+
+            <a
+                href="{% url 'customers:dashboard' %}"
+                class="account-nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
+            >
+                <span class="nav-icon">⌂</span>
+                <span>Overview</span>
+            </a>
+
+            <a
+                href="{% url 'customers:profile' %}"
+                class="account-nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}"
+            >
+                <span class="nav-icon">♙</span>
+                <span>Personal details</span>
+            </a>
+
+            <a
+                href="{% url 'customers:address_list' %}"
+                class="account-nav-link {% if 'address' in request.resolver_match.url_name %}active{% endif %}"
+            >
+                <span class="nav-icon">⌖</span>
+                <span>My addresses</span>
+            </a>
+
+            <span class="account-nav-label secondary-label">SHOPPING</span>
+
+            <a
+                href="{% url 'customers:orders' %}"
+                class="account-nav-link {% if request.resolver_match.url_name == 'orders' %}active{% endif %}"
+            >
+                <span class="nav-icon">▤</span>
+                <span>My orders</span>
+                <span class="nav-coming-soon">Soon</span>
+            </a>
+
+            <span class="account-nav-label secondary-label">PREFERENCES</span>
+
+            <a
+                href="{% url 'customers:security' %}"
+                class="account-nav-link {% if request.resolver_match.url_name == 'security' %}active{% endif %}"
+            >
+                <span class="nav-icon">♧</span>
+                <span>Security</span>
+            </a>
+
+        </nav>
+
+        <div class="account-sidebar-footer">
+            <a href="{% url 'home' %}" class="account-back-link">
+                ← Continue shopping
+            </a>
+
+            <form method="post" action="{% url 'account_logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="account-logout">
+                    Sign out
+                </button>
+            </form>
+        </div>
+
+    </aside>
+
+    <!-- Main content -->
+    <main class="account-main">
+        <div class="account-content">
+            {% block account_content %}{% endblock %}
+        </div>
+    </main>
+
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const toggle = document.getElementById("accountMenuToggle");
+    const sidebar = document.getElementById("accountSidebar");
+    const overlay = document.getElementById("accountOverlay");
+
+    function closeMenu() {
+        sidebar.classList.remove("is-open");
+        overlay.classList.remove("is-visible");
+        toggle.setAttribute("aria-expanded", "false");
+        document.body.classList.remove("account-menu-open");
+    }
+
+    function openMenu() {
+        sidebar.classList.add("is-open");
+        overlay.classList.add("is-visible");
+        toggle.setAttribute("aria-expanded", "true");
+        document.body.classList.add("account-menu-open");
+    }
+
+    toggle.addEventListener("click", function () {
+        if (sidebar.classList.contains("is-open")) {
+            closeMenu();
+        } else {
+            openMenu();
+        }
+    });
+
+    overlay.addEventListener("click", closeMenu);
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeMenu();
+        }
+    });
+
+    sidebar.querySelectorAll(".account-nav-link").forEach(function (link) {
+        link.addEventListener("click", closeMenu);
+    });
+});
+</script>
+{% endblock %}

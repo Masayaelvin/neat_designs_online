@@ -1,0 +1,139 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}My Account | Neat Designs{% endblock %}
+
+{% block account_content %}
+
+<!-- Page heading -->
+<div class="account-page-heading">
+    <div>
+        <span class="account-eyebrow">YOUR ACCOUNT</span>
+        <h1>Welcome back, {{ request.user.first_name|default:"there" }}.</h1>
+        <p>Manage your personal information and shopping experience.</p>
+    </div>
+</div>
+
+<!-- Quick access -->
+<section class="account-section">
+    <div class="account-section-heading">
+        <h2>Account overview</h2>
+        <p>Your account, all in one place.</p>
+    </div>
+
+    <div class="account-overview-grid">
+
+        <a href="{% url 'customers:profile' %}" class="account-overview-card">
+            <div class="overview-card-icon">♙</div>
+            <div>
+                <h3>Personal details</h3>
+                <p>Update your name, phone number and personal information.</p>
+            </div>
+            <span class="overview-card-arrow">→</span>
+        </a>
+
+        <a href="{% url 'customers:address_list' %}" class="account-overview-card">
+            <div class="overview-card-icon">⌖</div>
+            <div>
+                <h3>Delivery addresses</h3>
+                <p>Manage your saved delivery locations.</p>
+            </div>
+            <span class="overview-card-arrow">→</span>
+        </a>
+
+        <div class="account-overview-card disabled-card">
+            <div class="overview-card-icon">▤</div>
+            <div>
+                <h3>My orders</h3>
+                <p>Your purchases and order tracking will appear here.</p>
+            </div>
+            <span class="overview-card-status">COMING SOON</span>
+        </div>
+
+        <a href="{% url 'customers:security' %}" class="account-overview-card">
+            <div class="overview-card-icon">♧</div>
+            <div>
+                <h3>Account security</h3>
+                <p>Manage your password and account access.</p>
+            </div>
+            <span class="overview-card-arrow">→</span>
+        </a>
+
+    </div>
+</section>
+
+<!-- Delivery address -->
+<section class="account-section">
+    <div class="account-section-heading account-heading-row">
+        <div>
+            <h2>Default delivery address</h2>
+            <p>Where should we deliver your next order?</p>
+        </div>
+
+        <a href="{% url 'customers:address_list' %}" class="account-text-link">
+            Manage addresses →
+        </a>
+    </div>
+
+    {% if default_address %}
+        <div class="account-address-card">
+            <div class="address-card-top">
+                <span class="address-label">{{ default_address.get_label_display }}</span>
+                <span class="address-default-badge">DEFAULT</span>
+            </div>
+
+            <h3>{{ default_address.recipient_name }}</h3>
+            <p>{{ default_address.recipient_phone }}</p>
+            <p>
+                {{ default_address.estate }},
+                {{ default_address.town }},
+                {{ default_address.county }}
+            </p>
+        </div>
+    {% else %}
+        <div class="account-empty-state">
+            <div class="empty-state-icon">⌖</div>
+            <h3>No delivery address saved</h3>
+            <p>Add a delivery address to make your future checkout faster.</p>
+            <a href="{% url 'customers:address_create' %}" class="account-primary-button">
+                Add delivery address
+            </a>
+        </div>
+    {% endif %}
+</section>
+
+<!-- Account information -->
+<section class="account-section">
+    <div class="account-section-heading">
+        <h2>Account information</h2>
+        <p>Your registered account details.</p>
+    </div>
+
+    <div class="account-information-card">
+        <div class="account-information-row">
+            <span>Email address</span>
+            <strong>{{ request.user.email }}</strong>
+        </div>
+
+        <div class="account-information-row">
+            <span>Full name</span>
+            <strong>
+                {{ request.user.get_full_name|default:"Not provided" }}
+            </strong>
+        </div>
+
+        <div class="account-information-row">
+            <span>Phone number</span>
+            <strong>
+                {{ request.user.customer_profile.phone_number|default:"Not provided" }}
+            </strong>
+        </div>
+
+        <div class="account-information-row">
+            <span>Member since</span>
+            <strong>{{ request.user.date_joined|date:"F Y" }}</strong>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

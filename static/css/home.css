@@ -1,0 +1,52 @@
+
+.home-section {
+    min-height: 75vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 50px 20px;
+}
+
+.home-container {
+    width: 100%;
+    max-width: 650px;
+    text-align: center;
+}
+
+.home-container h1 {
+    color: var(--color-charcoal);
+    font-size: 36px;
+    margin-bottom: 12px;
+}
+
+.home-tagline {
+    color: var(--color-copper);
+    margin-bottom: 35px;
+}
+
+.welcome-card {
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    padding: 35px;
+}
+
+.welcome-card h2 {
+    margin-bottom: 15px;
+}
+
+.welcome-card strong {
+    display: block;
+    margin: 15px 0 25px;
+    color: var(--color-copper);
+}
+
+.welcome-card form {
+    margin-top: 20px;
+}
+
+.welcome-card .auth-button,
+.welcome-card .google-login-btn {
+    display: block;
+    margin-top: 15px;
+}

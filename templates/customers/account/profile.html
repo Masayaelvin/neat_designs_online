@@ -1,0 +1,86 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}Personal Details | Neat Designs{% endblock %}
+
+{% block account_content %}
+<div class="account-page-heading">
+    <div>
+        <span class="account-eyebrow">YOUR ACCOUNT</span>
+        <h1>Personal details</h1>
+        <p>Manage the personal information associated with your account.</p>
+    </div>
+</div>
+
+<section class="account-section">
+    <div class="account-section-heading">
+        <h2>Basic information</h2>
+        <p>Keep your details up to date.</p>
+    </div>
+
+    <div class="account-form-card">
+        <form method="post" class="account-form">
+            {% csrf_token %}
+
+            <div class="account-form-grid">
+                <div class="form-field">
+                    <label for="{{ form.first_name.id_for_label }}">First name</label>
+                    {{ form.first_name }}
+                    {% for error in form.first_name.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.last_name.id_for_label }}">Last name</label>
+                    {{ form.last_name }}
+                    {% for error in form.last_name.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+                <div class="form-field">
+                    <label>Email address</label>
+                    <input
+                        type="email"
+                        class="form-input"
+                        value="{{ request.user.email }}"
+                        disabled
+                    >
+                    <small class="form-help">
+                        Your email is used to sign in and cannot be changed here.
+                    </small>
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.phone_number.id_for_label }}">Phone number</label>
+                    {{ form.phone_number }}
+                    {% for error in form.phone_number.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+
+                <div class="form-field">
+                    <label for="{{ form.date_of_birth.id_for_label }}">Date of birth</label>
+                    {{ form.date_of_birth }}
+                    {% for error in form.date_of_birth.errors %}
+                        <small class="form-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if form.non_field_errors %}
+                <div class="form-error">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div class="account-form-actions">
+                <button type="submit" class="account-save-button">
+                    Save changes
+                </button>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}

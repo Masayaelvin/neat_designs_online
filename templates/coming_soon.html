@@ -1,0 +1,24 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}{{ page_title }} | Neat Designs{% endblock %}
+
+{% block account_content %}
+<div class="account-page-heading">
+    <div>
+        <span class="account-eyebrow">YOUR ACCOUNT</span>
+        <h1>{{ page_title }}</h1>
+        <p>We're working on this section.</p>
+    </div>
+</div>
+
+<section class="account-section">
+    <div class="account-empty-state">
+        <h3>Coming soon</h3>
+        <p>This feature is currently under development.</p>
+        <a href="{% url 'customers:dashboard' %}">
+            Return to account overview
+        </a>
+    </div>
+</section>
+{% endblock %}

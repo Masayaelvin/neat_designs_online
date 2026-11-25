@@ -1,0 +1,106 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}Active Sessions | Neat Designs{% endblock %}
+
+{% block account_content %}
+<div class="account-page-header">
+    <div>
+        <h1>Active sessions</h1>
+        <p>Review the devices currently signed into your account.</p>
+    </div>
+</div>
+
+<section class="account-section">
+    <div class="account-section-header">
+        <div>
+            <h2>Your devices</h2>
+            <p>
+                If you see a device you don't recognize,
+                sign it out immediately.
+            </p>
+        </div>
+    </div>
+
+    {% if sessions %}
+        <div class="session-list">
+            {% for session in sessions %}
+                <div class="session-card">
+                    <div class="session-card-info">
+                        <div class="session-device">
+                            <strong>
+                                {{ session.device_name|default:"Unknown device" }}
+                            </strong>
+
+                            {% if session.is_current %}
+                                <span class="security-status security-status--verified">
+                                    This device
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <div class="session-meta">
+                            <span>
+                                IP address:
+                                {{ session.ip_address|default:"Unavailable" }}
+                            </span>
+
+                            <span>
+                                Signed in:
+                                {{ session.created_at|date:"M d, Y H:i" }}
+                            </span>
+
+                            <span>
+                                Last active:
+                                {{ session.last_activity|date:"M d, Y H:i" }}
+                            </span>
+                        </div>
+                    </div>
+
+                    {% if not session.is_current %}
+                        <form
+                            method="post"
+                            action="{% url 'customers:revoke_session' session.id %}"
+                        >
+                            {% csrf_token %}
+                            <button
+                                type="submit"
+                                class="session-revoke-button"
+                                onclick="return confirm('Sign out this device?');"
+                            >
+                                Sign out
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+
+        {% if sessions|length > 1 %}
+            <form
+                method="post"
+                action="{% url 'customers:revoke_other_sessions' %}"
+                class="session-revoke-all-form"
+            >
+                {% csrf_token %}
+                <button
+                    type="submit"
+                    class="session-revoke-all-button"
+                    onclick="return confirm('Sign out all other devices?');"
+                >
+                    Sign out all other devices
+                </button>
+            </form>
+        {% endif %}
+
+    {% else %}
+        <p>No active sessions were found.</p>
+    {% endif %}
+</section>
+
+<div class="account-form-actions">
+    <a href="{% url 'customers:security' %}" class="security-link">
+        Back to Security
+    </a>
+</div>
+{% endblock %}

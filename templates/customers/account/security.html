@@ -1,0 +1,120 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}Security | Neat Designs{% endblock %}
+
+{% block account_content %}
+<div class="account-page-header">
+    <div>
+        <h1>Security</h1>
+        <p>Manage your password and account security.</p>
+    </div>
+</div>
+
+<section class="account-section">
+    <div class="account-section-header">
+        <div>
+            <h2>Email verification</h2>
+            <p>Your email address is used to access your account.</p>
+        </div>
+
+        {% if email_verified %}
+            <span class="security-status security-status--verified">
+                Verified
+            </span>
+        {% else %}
+            <span class="security-status security-status--unverified">
+                Not verified
+            </span>
+        {% endif %}
+    </div>
+
+    <div class="security-email">
+        <span class="security-label">Email address</span>
+        <strong>{{ request.user.email }}</strong>
+    </div>
+</section>
+
+<section class="account-section">
+    <div class="account-section-header">
+        <div>
+            <h2>Change password</h2>
+            <p>Choose a strong password that you don't use elsewhere.</p>
+        </div>
+    </div>
+
+    <form method="post" class="account-form">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="form-errors">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">
+                    {{ field.label }}
+                </label>
+
+                {{ field }}
+
+                {% if field.help_text %}
+                    <div class="form-help">
+                        {{ field.help_text|safe }}
+                    </div>
+                {% endif %}
+
+                {% if field.errors %}
+                    <div class="form-errors">
+                        {{ field.errors }}
+                    </div>
+                {% endif %}
+            </div>
+        {% endfor %}
+
+        <div class="account-form-actions">
+            <button type="submit" class="account-button">
+                Update password
+            </button>
+        </div>
+    </form>
+</section>
+
+<section class="account-section">
+    <div class="account-section-header">
+        <div>
+            <h2>Forgot your password?</h2>
+            <p>
+                If you cannot remember your current password,
+                you can reset it using your email address.
+            </p>
+        </div>
+    </div>
+
+    <a href="{% url 'account_reset_password' %}" class="security-link">
+        Reset password
+    </a>
+</section>
+
+<section class="account-section">
+    <div class="account-section-header">
+        <div>
+            <h2>Devices and active sessions</h2>
+            <p>
+                Review devices signed into your account and
+                sign out of sessions you no longer recognize.
+            </p>
+        </div>
+    </div>
+
+    <a
+        href="{% url 'customers:active_sessions' %}"
+        class="security-link"
+    >
+        Manage active sessions →
+    </a>
+</section>
+
+{% endblock %}

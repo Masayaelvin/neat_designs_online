@@ -1,5 +1,10 @@
 
 {% load static %}
+{% block extra_css %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/account.css' %}">
+{% endblock %}
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,12 +17,14 @@
           content="Neat Designs — Designing Elegance. Tailored for You.">
 
     <link rel="stylesheet" href="{% static 'css/auth.css' %}">
+    <link rel="stylesheet" href="{% static 'css/customers.css' %}">
 
-    {% block extra_css %}{% endblock %}
 </head>
 <body>
 
-    {% include "includes/navbar.html" %}
+    {% block site_navbar %}
+        {% include "includes/navbar.html" %}
+    {% endblock %}
 
     <main>
         {% include "includes/messages.html" %}

@@ -1,0 +1,75 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}My Delivery Addresses | Neat Designs{% endblock %}
+
+{% block account_content %}
+<div class="account-page-heading">
+    <div>
+        <span class="account-eyebrow">YOUR ACCOUNT</span>
+        <h1>My delivery addresses</h1>
+        <p>Manage your saved delivery locations.</p>
+    </div>
+
+    <a href="{% url 'customers:address_create' %}" class="account-save-button">
+        Add New Address
+    </a>
+</div>
+
+<section class="account-section">
+    {% if addresses %}
+        <div class="address-grid">
+            {% for address in addresses %}
+                <article class="address-card">
+                    <div class="address-card-heading">
+                        <h2>{{ address.label|title }}</h2>
+
+                        {% if address.is_default %}
+                            <span class="default-badge">Default</span>
+                        {% endif %}
+                    </div>
+
+                    <p><strong>{{ address.recipient_name }}</strong></p>
+                    <p>{{ address.recipient_phone }}</p>
+                    <p>{{ address.estate }}, {{ address.town }}</p>
+                    <p>{{ address.county }}</p>
+
+                    <div class="address-actions">
+                        <a href="{% url 'customers:address_edit' address.id %}">
+                            Edit
+                        </a>
+
+                        {% if not address.is_default %}
+                            <form method="post"
+                                  action="{% url 'customers:address_set_default' address.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="text-button">
+                                    Set as default
+                                </button>
+                            </form>
+                        {% endif %}
+
+                        <form method="post"
+                              action="{% url 'customers:address_delete' address.id %}"
+                              onsubmit="return confirm('Are you sure you want to delete this address?');">
+                            {% csrf_token %}
+                            <button type="submit" class="delete-button">
+                                Delete
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="account-empty-state">
+            <h3>No delivery addresses yet</h3>
+            <p>Add your first delivery address to make checkout easier.</p>
+
+            <a href="{% url 'customers:address_create' %}" class="account-save-button">
+                Add Your First Address
+            </a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}
