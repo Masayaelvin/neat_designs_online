@@ -4,6 +4,7 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db import transaction
 
 
 def product_image_upload_path(instance, filename):

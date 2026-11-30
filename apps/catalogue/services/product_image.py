@@ -118,3 +118,76 @@ def set_primary_product_image(
     product_image.is_primary = True
 
     return product_image
+
+
+@transaction.atomic
+def delete_product_image(*, product_image: ProductImage) -> None:
+    """
+    Delete a product image while preserving catalogue image rules.
+
+    Active products must retain at least one image. If the deleted
+    image is primary, another image is promoted automatically.
+
+    The physical file is deleted only after the database transaction
+    successfully commits.
+    """
+    if not product_image.pk:
+        raise ValidationError(
+            "Save the image before attempting to delete it."
+        )
+
+    # Lock the product so image creation, deletion and activation
+    # operations cannot conflict with one another.
+    product = Product.objects.select_for_update().get(
+        pk=product_image.product_id
+    )
+
+    # Retrieve the image again inside the transaction.
+    image = ProductImage.objects.select_for_update().filter(
+        pk=product_image.pk,
+        product=product,
+    ).first()
+
+    if image is None:
+        raise ValidationError(
+            "The selected product image does not exist."
+        )
+
+    images = ProductImage.objects.filter(product=product)
+    image_count = images.count()
+
+    # An active product must always retain at least one image.
+    if (
+        product.status == Product.Status.ACTIVE
+        and image_count <= 1
+    ):
+        raise ValidationError(
+            "An active product must have at least one image."
+        )
+
+    was_primary = image.is_primary
+
+    # Capture storage information before deleting the database record.
+    image_name = image.image.name
+    image_storage = image.image.storage
+
+    # Delete the image record.
+    image.delete()
+
+    # Promote another image if the deleted image was primary.
+    if was_primary:
+        next_image = (
+            ProductImage.objects.filter(product=product)
+            .order_by("display_order", "uploaded_at", "pk")
+            .first()
+        )
+
+        if next_image:
+            next_image.is_primary = True
+            next_image.save(update_fields=["is_primary"])
+
+    # Delete the physical file only after the transaction commits.
+    if image_name:
+        transaction.on_commit(
+            lambda: image_storage.delete(image_name)
+        )

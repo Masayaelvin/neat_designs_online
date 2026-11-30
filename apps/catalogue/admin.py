@@ -19,6 +19,7 @@ from .models import (
 )
 from .services.product_image import (
     create_product_image,
+    delete_product_image,
     set_primary_product_image,
 )
 from .services.variant import (
@@ -129,6 +130,15 @@ class ProductImageInlineFormSet(BaseInlineFormSet):
             raise forms.ValidationError(
                 "An active product must have at least one image."
             )
+
+    def delete_existing(self, obj, commit=True):
+        """
+        Route inline image deletion through the catalogue service.
+        """
+        if not commit:
+            return
+
+        delete_product_image(product_image=obj)
 
 
 class ProductImageInline(admin.TabularInline):
@@ -488,3 +498,60 @@ class ProductImageAdminForm(forms.ModelForm):
                 )
 
         return cleaned_data
+
+
+@admin.register(ProductImage)
+class ProductImageAdmin(admin.ModelAdmin):
+    """Admin configuration for standalone product image management."""
+
+    form = ProductImageAdminForm
+
+    list_display = (
+        "product",
+        "variant",
+        "is_primary",
+        "display_order",
+        "uploaded_at",
+    )
+
+    list_filter = (
+        "is_primary",
+        "uploaded_at",
+    )
+
+    search_fields = (
+        "product__name",
+        "alt_text",
+    )
+
+    ordering = (
+        "product",
+        "display_order",
+    )
+
+    def save_model(self, request, obj, form, change):
+        """Save images through the catalogue image service."""
+        if not change:
+            create_product_image(
+                product=obj.product,
+                variant=obj.variant,
+                image=obj.image,
+                alt_text=obj.alt_text,
+                is_primary=obj.is_primary,
+                display_order=obj.display_order,
+            )
+            return
+
+        super().save_model(request, obj, form, change)
+
+        if obj.is_primary:
+            set_primary_product_image(product_image=obj)
+
+    def delete_model(self, request, obj):
+        """Delete an image through the catalogue service."""
+        delete_product_image(product_image=obj)
+
+    def delete_queryset(self, request, queryset):
+        """Delete selected images through the catalogue service."""
+        for image in queryset.select_related("product").iterator():
+            delete_product_image(product_image=image)
