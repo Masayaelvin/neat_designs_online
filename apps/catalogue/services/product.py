@@ -37,3 +37,52 @@ def activate_product(*, product: Product) -> Product:
     product.save(update_fields=["status", "updated_at"])
 
     return product
+
+
+@transaction.atomic
+def delete_product(*, product: Product) -> None:
+    """
+    Delete a product and its related image files safely.
+
+    Database records are deleted inside the transaction.
+    Physical image files are deleted only after the transaction
+    successfully commits.
+    """
+    if not product.pk:
+        raise ValidationError(
+            "Save the product before attempting to delete it."
+        )
+
+    # Lock the product to prevent concurrent catalogue operations.
+    try:
+        product = Product.objects.select_for_update().get(
+            pk=product.pk
+        )
+    except Product.DoesNotExist as exc:
+        raise ValidationError(
+            "The selected product does not exist."
+        ) from exc
+
+    # Capture the storage backend and file names before deletion.
+    image_files = []
+
+    images = ProductImage.objects.filter(
+        product=product
+    ).only("image")
+
+    for image in images:
+        if image.image.name:
+            image_files.append(
+                (image.image.storage, image.image.name)
+            )
+
+    # Delete the product and its related database records.
+    product.delete()
+
+    # Remove physical files only after a successful commit.
+    for storage, file_name in image_files:
+        transaction.on_commit(
+            lambda storage=storage, file_name=file_name: (
+                storage.delete(file_name)
+            )
+        )

@@ -26,6 +26,12 @@ from .services.variant import (
     create_product_variant,
     validate_variant_combination,
 )
+from django.db import transaction
+
+from .services.product import (
+    activate_product,
+    delete_product,
+)
 
 
 
@@ -206,6 +212,20 @@ class ProductAdmin(admin.ModelAdmin):
 
         if form.instance.status == Product.Status.ACTIVE:
             activate_product(product=form.instance)
+
+    def delete_model(self, request, obj):
+        """Delete a product through the catalogue service."""
+        delete_product(product=obj)
+
+    def delete_queryset(self, request, queryset):
+        """
+        Delete selected products atomically through the service.
+
+        If one deletion fails, the entire bulk operation rolls back.
+        """
+        with transaction.atomic():
+            for product in queryset.iterator():
+                delete_product(product=product)
 
 
 @admin.register(ProductOption)

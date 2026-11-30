@@ -4,4 +4,7 @@ from .product_image import (
     delete_product_image,
 )
 
-from .product import activate_product
+from .product import (
+    activate_product,
+    delete_product,
+)
