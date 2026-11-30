@@ -4,7 +4,9 @@ from django.contrib import admin
 from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.core.exceptions import ValidationError
 from django.utils.html import format_html
-from django.forms.models import BaseInlineFormSet   
+from django.forms.models import BaseInlineFormSet
+
+from apps.catalogue.services.product import activate_product   
 
 from .models import (
     Category,
@@ -97,6 +99,37 @@ class ProductImageInlineFormSet(BaseInlineFormSet):
 
         return image
 
+    
+    def clean(self):
+        """
+        Ensure active products have at least one image
+        after all inline additions and deletions.
+        """
+        super().clean()
+
+        if self.instance.status != Product.Status.ACTIVE:
+            return
+
+        remaining_images = 0
+
+        for form in self.forms:
+            # Ignore forms that failed validation.
+            if not hasattr(form, "cleaned_data"):
+                continue
+
+            # Exclude images marked for deletion.
+            if form.cleaned_data.get("DELETE", False):
+                continue
+
+            # Count existing images and newly uploaded images.
+            if form.cleaned_data.get("image"):
+                remaining_images += 1
+
+        if remaining_images == 0:
+            raise forms.ValidationError(
+                "An active product must have at least one image."
+            )
+
 
 class ProductImageInline(admin.TabularInline):
     """Allow product images to be managed on the product form."""
@@ -151,6 +184,18 @@ class ProductAdmin(admin.ModelAdmin):
     filter_horizontal = ("categories",)
 
     ordering = ("-created_at",)
+
+    def save_related(self, request, form, formsets, change):
+        """
+        Save related objects before activating the product.
+
+        Product images are saved through their inline formset.
+        Activation is then checked by the catalogue service.
+        """
+        super().save_related(request, form, formsets, change)
+
+        if form.instance.status == Product.Status.ACTIVE:
+            activate_product(product=form.instance)
 
 
 @admin.register(ProductOption)
