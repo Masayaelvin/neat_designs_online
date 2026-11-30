@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     
     'apps.accounts.apps.AccountsConfig',
     'apps.customers.apps.CustomersConfig',
+    'apps.catalogue.apps.CatalogueConfig',
     'phonenumber_field',
     #allauth authentication apps
     "allauth",
