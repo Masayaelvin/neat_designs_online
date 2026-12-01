@@ -3,6 +3,14 @@ from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, render
 from django.http import Http404
+from django.db.models import Prefetch
+from apps.catalogue.models import (
+    Product,
+    ProductImage,
+    ProductOptionAssignment,
+    ProductVariant,
+    VariantOptionValue,
+)
 
 from apps.catalogue.models import Category, Product, ProductImage
 
@@ -207,4 +215,104 @@ def custom_404(request, exception):
         request,
         "404.html",
         status=404,
+    )
+
+def product_detail(request, slug):
+    """
+    Display an active product and its available variants.
+
+    Option assignments and variants are prefetched to avoid
+    unnecessary database queries while rendering the page.
+    """
+    product_images = ProductImage.objects.order_by(
+        "-is_primary",
+        "display_order",
+        "uploaded_at",
+    )
+
+    variant_option_values = VariantOptionValue.objects.select_related(
+        "option_value",
+        "option_value__option",
+    )
+
+    variant_images = ProductImage.objects.order_by(
+        "-is_primary",
+        "display_order",
+        "uploaded_at",
+    )
+
+    variants = ProductVariant.objects.filter(
+        is_active=True,
+    ).prefetch_related(
+        Prefetch(
+            "option_values",
+            queryset=variant_option_values,
+            to_attr="storefront_option_values",
+        ),
+        Prefetch(
+            "images",
+            queryset=variant_images,
+            to_attr="storefront_images",
+        ),
+    )
+
+    assignments = ProductOptionAssignment.objects.select_related(
+        "option",
+    ).prefetch_related(
+        "values",
+    )
+
+    product = get_object_or_404(
+        Product.objects.filter(
+            status=Product.Status.ACTIVE,
+        ).prefetch_related(
+            Prefetch(
+                "images",
+                queryset=product_images,
+                to_attr="storefront_images",
+            ),
+            Prefetch(
+                "variants",
+                queryset=variants,
+                to_attr="storefront_variants",
+            ),
+            Prefetch(
+                "option_assignments",
+                queryset=assignments,
+                to_attr="storefront_option_assignments",
+            ),
+        ),
+        slug=slug,
+    )
+
+    # Prepare variant data for the browser's option selector.
+    variant_data = []
+
+    for variant in product.storefront_variants:
+        option_values = {
+            item.option_value.option.slug: str(item.option_value_id)
+            for item in variant.storefront_option_values
+        }
+
+        variant_data.append({
+            "id": str(variant.pk),
+            "sku": variant.sku,
+            "price": str(variant.effective_price),
+            "stock": variant.stock_quantity,
+            "options": option_values,
+        })
+
+    context = {
+        "product": product,
+        "images": product.storefront_images,
+        "option_assignments": (
+            product.storefront_option_assignments
+        ),
+        "variant_data": variant_data,
+    }
+
+    return render(
+        request,
+        "storefront/product_detail.html",
+        context,
     )

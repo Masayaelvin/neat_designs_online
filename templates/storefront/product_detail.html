@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ product.name }} | Neat Designs{% endblock %}
+
+{% block meta_description %}
+    {{ product.description|truncatewords:25 }}
+{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'css/product_detail.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<section class="product-detail-section">
+    <div class="container">
+
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <a href="{% url 'storefront:home' %}">Home</a>
+            <span>/</span>
+            <a href="{% url 'storefront:shop' %}">Shop</a>
+            <span>/</span>
+            <span>{{ product.name }}</span>
+        </nav>
+
+        <div class="product-detail-layout">
+
+            <div class="product-gallery">
+                {% if images %}
+                    <div class="product-gallery-main">
+                        <img
+                            id="main-product-image"
+                            src="{{ images.0.image.url }}"
+                            alt="{{ images.0.alt_text|default:product.name }}"
+                        >
+                    </div>
+
+                    {% if images|length > 1 %}
+                        <div class="product-gallery-thumbnails">
+                            {% for image in images %}
+                                <button
+                                    type="button"
+                                    class="gallery-thumbnail {% if forloop.first %}active{% endif %}"
+                                    data-image="{{ image.image.url }}"
+                                    data-alt="{{ image.alt_text|default:product.name }}"
+                                    aria-label="View product image {{ forloop.counter }}"
+                                >
+                                    <img
+                                        src="{{ image.image.url }}"
+                                        alt=""
+                                    >
+                                </button>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="product-image-placeholder">
+                        <span>Neat Designs</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="product-detail-info">
+
+                {% if product.brand %}
+                    <p class="product-brand">{{ product.brand }}</p>
+                {% endif %}
+
+                <h1>{{ product.name }}</h1>
+
+                <p class="detail-price" id="product-price">
+                    KSh {{ product.base_price|floatformat:2 }}
+                </p>
+
+                {% if product.description %}
+                    <div class="product-description">
+                        {{ product.description|linebreaks }}
+                    </div>
+                {% endif %}
+
+                {% if option_assignments %}
+                    <div class="product-options">
+
+                        {% for assignment in option_assignments %}
+                            <div class="product-option">
+                                <label for="option-{{ assignment.option.slug }}">
+                                    {{ assignment.option.name }}
+                                </label>
+
+                                <select
+                                    id="option-{{ assignment.option.slug }}"
+                                    class="variant-option"
+                                    data-option="{{ assignment.option.slug }}"
+                                >
+                                    <option value="">Choose {{ assignment.option.name }}</option>
+
+                                    {% for value in assignment.values.all %}
+                                        <option value="{{ value.pk }}">
+                                            {{ value.value }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        {% endfor %}
+
+                    </div>
+                {% endif %}
+
+                <div
+                    id="variant-feedback"
+                    class="variant-feedback"
+                    aria-live="polite"
+                >
+                    {% if option_assignments %}
+                        Select your preferred options.
+                    {% elif variant_data %}
+                        Checking availability...
+                    {% else %}
+                        This product is currently unavailable.
+                    {% endif %}
+                </div>
+
+                <div class="product-detail-meta">
+                    {% if product.categories.all %}
+                        <p>
+                            <strong>Category:</strong>
+                            {% for category in product.categories.all %}
+                                {{ category.name }}{% if not forloop.last %}, {% endif %}
+                            {% endfor %}
+                        </p>
+                    {% endif %}
+                </div>
+
+                <p class="product-detail-note">
+                    Nationwide delivery available.
+                </p>
+
+            </div>
+        </div>
+    </div>
+</section>
+
+{{ variant_data|json_script:"product-variant-data" }}
+
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/product_detail.js' %}" defer></script>
+{% endblock %}
