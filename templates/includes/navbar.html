@@ -1,15 +1,53 @@
 
+<div class="announcement-bar">
+    Complimentary style inspiration. Nationwide delivery available.
+</div>
+
 <header class="site-header">
-    <nav class="navbar">
-        <a href="/" class="brand">
+    <div class="container header-main">
+
+        <!-- Brand -->
+        <a href="{% url 'storefront:home' %}" class="brand">
             <span class="brand-name">Neat</span>
             <span class="brand-subtitle">DESIGNS</span>
         </a>
 
-        <div class="nav-links">
-            <a href="/">Home</a>
-            <a href="/accounts/login/">Sign in</a>
-            <a href="/accounts/signup/" class="nav-cta">Create account</a>
+        <!-- Search -->
+        <form action="/shop/search/" method="get" class="header-search">
+            <input
+                type="search"
+                name="q"
+                placeholder="Search for products..."
+                aria-label="Search products"
+            >
+            <button type="submit" aria-label="Search">
+                &#9906;
+            </button>
+        </form>
+
+        <!-- Header actions -->
+        <div class="header-actions">
+            <a href="{% url 'account_login' %}" class="header-action">
+                <span class="action-icon">&#9825;</span>
+                <span>Account</span>
+            </a>
+
+            <a href="/cart/" class="header-action">
+                <span class="action-icon">&#128722;</span>
+                <span>Bag</span>
+            </a>
+        </div>
+
+    </div>
+
+    <!-- Main navigation -->
+    <nav class="category-nav" aria-label="Main navigation">
+        <div class="container category-nav-links">
+            <a href="/shop/">Shop All</a>
+            <a href="/shop/category/women/">Women</a>
+            <a href="/shop/category/men/">Men</a>
+            <a href="/shop/category/shoes/">Shoes</a>
+            <a href="/shop/category/bags/">Bags</a>
         </div>
     </nav>
 </header>

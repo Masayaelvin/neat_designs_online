@@ -1,0 +1,122 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | Neat Designs{% endblock %}
+
+{% block content %}
+
+<section class="listing-header">
+    <div class="container">
+        <p class="text-accent">NEAT DESIGNS COLLECTION</p>
+        <h1>{{ title }}</h1>
+
+        {% if description %}
+            <p>{{ description }}</p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="listing-section">
+    <div class="container">
+
+        <div class="listing-toolbar">
+            <div>
+                <span class="listing-count">
+                    {{ page_obj.paginator.count }} product{{ page_obj.paginator.count|pluralize }}
+                </span>
+            </div>
+
+            <form method="get" class="sort-form">
+                {% if request.GET.q %}
+                    <input type="hidden" name="q" value="{{ request.GET.q }}">
+                {% endif %}
+
+                <label for="sort">Sort by</label>
+
+                <select name="sort" id="sort" onchange="this.form.submit()">
+                    <option value="newest" {% if sort == "newest" %}selected{% endif %}>
+                        Newest
+                    </option>
+                    <option value="price_low" {% if sort == "price_low" %}selected{% endif %}>
+                        Price: Low to High
+                    </option>
+                    <option value="price_high" {% if sort == "price_high" %}selected{% endif %}>
+                        Price: High to Low
+                    </option>
+                </select>
+            </form>
+        </div>
+
+        <div class="listing-layout">
+
+            <aside class="listing-sidebar">
+                <h3>Categories</h3>
+
+                <a href="{% url 'storefront:shop' %}"
+                   class="{% if not selected_category %}active{% endif %}">
+                    All Products
+                </a>
+
+                {% for category in categories %}
+                    <a
+                        href="{% url 'storefront:category' category_path=category.slug %}"
+                        class="{% if selected_category.pk == category.pk %}active{% endif %}"
+                    >
+                        {{ category.name }}
+                    </a>
+                {% endfor %}
+
+                {% if selected_category %}
+                    {% for child in selected_category.children.all %}
+                        {% if child.is_active %}
+                            <a
+                                href="{% url 'storefront:category' category_path=selected_category.slug|add:'/'|add:child.slug %}"
+                                class="subcategory-link"
+                            >
+                                {{ child.name }}
+                            </a>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            </aside>
+
+            <div class="listing-results">
+                <div class="product-grid">
+                    {% for product in products %}
+                        {% include "storefront/includes/product_card.html" with product=product %}
+                    {% empty %}
+                        <div class="catalogue-empty">
+                            <p>No products found.</p>
+                            <span>Try another category or search term.</span>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                {% if page_obj.has_other_pages %}
+                    <nav class="pagination" aria-label="Product pages">
+
+                        {% if page_obj.has_previous %}
+                            <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}sort={{ sort }}&page={{ page_obj.previous_page_number }}">
+                                Previous
+                            </a>
+                        {% endif %}
+
+                        <span>
+                            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                        </span>
+
+                        {% if page_obj.has_next %}
+                            <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}sort={{ sort }}&page={{ page_obj.next_page_number }}">
+                                Next
+                            </a>
+                        {% endif %}
+
+                    </nav>
+                {% endif %}
+            </div>
+
+        </div>
+    </div>
+</section>
+
+{% endblock %}

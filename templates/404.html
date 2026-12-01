@@ -1,0 +1,42 @@
+
+{% extends "base.html" %}
+
+{% block title %}Page Not Found | Neat Designs{% endblock %}
+
+{% block meta_description %}
+We could not find the page you were looking for. Explore the latest collections at Neat Designs.
+{% endblock %}
+
+{% block content %}
+
+<section class="error-page">
+    <div class="error-content">
+
+        <p class="error-eyebrow">A LITTLE DETOUR</p>
+
+        <div class="error-number">404</div>
+
+        <h1>Well, this is awkward.</h1>
+
+        <p class="error-message">
+            We could not find what you were looking for.
+            It may have moved, or perhaps it was never here.
+        </p>
+
+        <p class="error-playful">
+            But don't worry. There are plenty of lovely things waiting for you.
+        </p>
+
+        <a href="{% url 'storefront:shop' %}" class="error-button">
+            Take me shopping
+            <span aria-hidden="true">&rarr;</span>
+        </a>
+
+        <a href="{% url 'storefront:home' %}" class="error-home-link">
+            Or head back home
+        </a>
+
+    </div>
+</section>
+
+{% endblock %}

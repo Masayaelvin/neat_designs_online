@@ -1,0 +1,41 @@
+
+<article class="product-card">
+
+    <a href="/shop/product/{{ product.slug }}/"
+       class="product-card-image">
+
+        {% if product.storefront_images %}
+            <img
+                src="{{ product.storefront_images.0.image.url }}"
+                alt="{{ product.storefront_images.0.alt_text|default:product.name }}"
+                loading="lazy"
+            >
+        {% else %}
+            <div class="product-image-placeholder">
+                <span>Neat Designs</span>
+            </div>
+        {% endif %}
+
+        {% if product.is_featured %}
+            <span class="product-badge">Featured</span>
+        {% endif %}
+
+    </a>
+
+    <div class="product-card-info">
+        <h3>
+            <a href="/shop/product/{{ product.slug }}/">
+                {{ product.name }}
+            </a>
+        </h3>
+
+        {% if product.brand %}
+            <p class="product-brand">{{ product.brand }}</p>
+        {% endif %}
+
+        <p class="product-price">
+            KSh {{ product.base_price|floatformat:2 }}
+        </p>
+    </div>
+
+</article>

@@ -1,9 +1,5 @@
 
 {% load static %}
-{% block extra_css %}
-    {{ block.super }}
-    <link rel="stylesheet" href="{% static 'css/account.css' %}">
-{% endblock %}
 
 <!DOCTYPE html>
 <html lang="en">
@@ -11,27 +7,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>{% block title %}Neat Designs{% endblock %}</title>
+    <title>{% block title %}Neat Designs | Designing Elegance{% endblock %}</title>
 
     <meta name="description"
-          content="Neat Designs — Designing Elegance. Tailored for You.">
+          content="{% block meta_description %}Neat Designs — Designing Elegance. Tailored for You.{% endblock %}">
 
-    <link rel="stylesheet" href="{% static 'css/auth.css' %}">
-    <link rel="stylesheet" href="{% static 'css/customers.css' %}">
+    <link rel="stylesheet" href="{% static 'css/storefront.css' %}">
 
+    {% block extra_css %}{% endblock %}
 </head>
+
 <body>
 
-    {% block site_navbar %}
+    {% block site_header %}
         {% include "includes/navbar.html" %}
     {% endblock %}
 
-    <main>
+    <main id="main-content">
         {% include "includes/messages.html" %}
 
-        {% block content %}
-        {% endblock %}
+        {% block content %}{% endblock %}
     </main>
+
+    {% block site_footer %}
+        {% include "includes/footer.html" %}
+    {% endblock %}
 
     {% block extra_js %}{% endblock %}
 

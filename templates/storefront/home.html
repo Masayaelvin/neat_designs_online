@@ -1,0 +1,130 @@
+
+{% extends "base.html" %}
+
+{% block title %}Neat Designs | Designing Elegance{% endblock %}
+
+{% block content %}
+
+<!-- Hero -->
+<section class="hero">
+    <div class="hero-content container">
+        <p class="hero-eyebrow">THE NEAT DESIGNS COLLECTION</p>
+
+        <h1>
+            Elegance is not<br>
+            just what you wear.
+            <span>It's how you feel.</span>
+        </h1>
+
+        <p class="hero-description">
+            Discover fashion that brings confidence, individuality
+            and effortless elegance into your everyday style.
+        </p>
+
+        <div class="hero-actions">
+            <a href="/shop/" class="button">Explore Collection</a>
+            <a href="#categories" class="button button-outline">
+                Discover More
+            </a>
+        </div>
+    </div>
+
+    <div class="hero-decoration">
+        <span>NEAT</span>
+    </div>
+</section>
+
+
+<!-- Categories -->
+<section class="section categories-section" id="categories">
+    <div class="container">
+        <div class="section-heading">
+            <p class="text-accent">FIND YOUR STYLE</p>
+            <h2>Explore Our Collections</h2>
+            <p>Pieces selected to complement every side of you.</p>
+        </div>
+
+        <div class="category-grid">
+            {% for category in categories %}
+                <a
+                    href="/shop/category/{{ category.slug }}/"
+                    class="category-card"
+                >
+                    <div class="category-placeholder">
+                        <span>{{ forloop.counter|stringformat:"02d" }}</span>
+                    </div>
+
+                    <div class="category-card-info">
+                        <h3>{{ category.name }}</h3>
+                        <span>Explore Collection →</span>
+                    </div>
+                </a>
+            {% empty %}
+                <div class="catalogue-empty">
+                    <p>Our collections are being prepared.</p>
+                    <span>Check back soon to discover what's new.</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+
+<!-- New arrivals -->
+<section class="section products-section" id="new-arrivals">
+    <div class="container">
+        <div class="section-heading">
+            <p class="text-accent">JUST ARRIVED</p>
+            <h2>New Arrivals</h2>
+            <p>Discover the latest additions to our collection.</p>
+        </div>
+
+        <div class="product-grid">
+            {% for product in new_arrivals %}
+                {% include "storefront/includes/product_card.html" with product=product %}
+            {% empty %}
+                <div class="catalogue-empty">
+                    <p>New arrivals are on their way.</p>
+                    <span>We're getting the collection ready for you.</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+
+<!-- Featured products -->
+{% if featured_products %}
+    <section class="section featured-section">
+        <div class="container">
+            <div class="section-heading">
+                <p class="text-accent">OUR SELECTION</p>
+                <h2>Featured Pieces</h2>
+                <p>A few pieces worth taking a closer look at.</p>
+            </div>
+
+            <div class="product-grid">
+                {% for product in featured_products %}
+                    {% include "storefront/includes/product_card.html" with product=product %}
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+{% endif %}
+
+
+<!-- Brand philosophy -->
+<section class="brand-promise">
+    <div class="container">
+        <p class="text-accent">OUR PHILOSOPHY</p>
+        <h2>Designing Elegance.<br>Tailored for You.</h2>
+
+        <p>
+            Style should feel personal. We're building a shopping
+            experience that makes discovering your next favourite
+            piece simple, enjoyable and accessible.
+        </p>
+    </div>
+</section>
+
+{% endblock %}
