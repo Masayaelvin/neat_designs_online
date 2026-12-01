@@ -1,0 +1,284 @@
+import uuid
+from decimal import Decimal
+
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db.models import Prefetch
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
+
+from apps.cart.models import CartItem
+from apps.cart.services import (
+    SESSION_CART_KEY,
+    add_item,
+    remove_item,
+    update_item,
+)
+from apps.catalogue.models import (
+    ProductImage,
+    ProductVariant,
+    VariantOptionValue,
+)
+
+
+def _get_cart_images():
+    """Return product images ordered with primary images first."""
+    return ProductImage.objects.order_by(
+        "-is_primary",
+        "display_order",
+        "uploaded_at",
+    )
+
+
+def _get_variant_option_values():
+    """Load option names and values without additional queries."""
+    return VariantOptionValue.objects.select_related(
+        "option_value",
+        "option_value__option",
+    )
+
+
+def _get_guest_cart_items(request):
+    """Build cart lines from the visitor's session cart."""
+    session_cart = request.session.get(SESSION_CART_KEY, {})
+    valid_quantities = {}
+
+    # Ignore malformed variant IDs or invalid quantities.
+    for variant_id, quantity in session_cart.items():
+        try:
+            parsed_id = uuid.UUID(str(variant_id))
+            parsed_quantity = int(quantity)
+
+            if parsed_quantity < 1:
+                continue
+
+            valid_quantities[str(parsed_id)] = parsed_quantity
+        except (ValueError, TypeError, AttributeError):
+            continue
+
+    variants = ProductVariant.objects.filter(
+        pk__in=valid_quantities.keys(),
+        is_active=True,
+        stock_quantity__gt=0,
+        product__status="active",
+    ).select_related(
+        "product",
+    ).prefetch_related(
+        Prefetch(
+            "option_values",
+            queryset=_get_variant_option_values(),
+            to_attr="cart_option_values",
+        ),
+        Prefetch(
+            "images",
+            queryset=_get_cart_images(),
+            to_attr="cart_variant_images",
+        ),
+        Prefetch(
+            "product__images",
+            queryset=_get_cart_images(),
+            to_attr="cart_product_images",
+        ),
+    )
+
+    cart_items = []
+    subtotal = Decimal("0.00")
+    total_quantity = 0
+    available_ids = set()
+
+    for variant in variants:
+        variant_id = str(variant.pk)
+        quantity = valid_quantities[variant_id]
+
+        # Never display more units than are currently in stock.
+        quantity = min(quantity, variant.stock_quantity)
+
+        unit_price = variant.effective_price
+        total_price = unit_price * quantity
+
+        variant_images = variant.cart_variant_images
+        product_images = variant.cart_product_images
+        image = (
+            variant_images[0]
+            if variant_images
+            else product_images[0]
+            if product_images
+            else None
+        )
+
+        cart_items.append({
+            "id": variant.pk,
+            "variant": variant,
+            "quantity": quantity,
+            "unit_price": unit_price,
+            "total_price": total_price,
+            "image": image,
+            "option_values": variant.cart_option_values,
+            "stock_quantity": variant.stock_quantity,
+        })
+
+        subtotal += total_price
+        total_quantity += quantity
+        available_ids.add(variant_id)
+
+        # Persist stock adjustments in the guest session.
+        if quantity != valid_quantities[variant_id]:
+            valid_quantities[variant_id] = quantity
+
+    # Remove unavailable, malformed or inactive variants.
+    cleaned_cart = {
+        variant_id: quantity
+        for variant_id, quantity in valid_quantities.items()
+        if variant_id in available_ids
+    }
+
+    if cleaned_cart != session_cart:
+        request.session[SESSION_CART_KEY] = cleaned_cart
+        request.session.modified = True
+
+    return cart_items, subtotal, total_quantity
+
+
+def _get_customer_cart_items(request):
+    """Build cart lines from the signed-in customer's database cart."""
+    cart_items = CartItem.objects.filter(
+        cart__user=request.user,
+    ).select_related(
+        "variant",
+        "variant__product",
+    ).prefetch_related(
+        Prefetch(
+            "variant__option_values",
+            queryset=_get_variant_option_values(),
+            to_attr="cart_option_values",
+        ),
+        Prefetch(
+            "variant__images",
+            queryset=_get_cart_images(),
+            to_attr="cart_variant_images",
+        ),
+        Prefetch(
+            "variant__product__images",
+            queryset=_get_cart_images(),
+            to_attr="cart_product_images",
+        ),
+    )
+
+    lines = []
+    subtotal = Decimal("0.00")
+    total_quantity = 0
+
+    for item in cart_items:
+        variant = item.variant
+        variant_images = variant.cart_variant_images
+        product_images = variant.product.cart_product_images
+
+        image = (
+            variant_images[0]
+            if variant_images
+            else product_images[0]
+            if product_images
+            else None
+        )
+
+        # Hide items that are no longer available.
+        if (
+            not variant.is_active
+            or variant.product.status != "active"
+            or variant.stock_quantity < 1
+        ):
+            continue
+
+        lines.append({
+            "id": item.pk,
+            "variant": variant,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "total_price": item.total_price,
+            "image": image,
+            "option_values": variant.cart_option_values,
+            "stock_quantity": variant.stock_quantity,
+        })
+
+        subtotal += item.total_price
+        total_quantity += item.quantity
+
+    return lines, subtotal, total_quantity
+
+
+def cart_detail(request):
+    """Display the current visitor's shopping bag."""
+    if request.user.is_authenticated:
+        cart_items, subtotal, total_quantity = (
+            _get_customer_cart_items(request)
+        )
+    else:
+        cart_items, subtotal, total_quantity = (
+            _get_guest_cart_items(request)
+        )
+
+    context = {
+        "cart_items": cart_items,
+        "subtotal": subtotal,
+        "total_quantity": total_quantity,
+    }
+
+    return render(request, "cart/cart_detail.html", context)
+
+
+@require_POST
+def cart_add(request):
+    """Add a selected product variant to the shopping bag."""
+    variant_id = request.POST.get("variant_id")
+    quantity = request.POST.get("quantity", 1)
+
+    try:
+        add_item(
+            request=request,
+            variant_id=variant_id,
+            quantity=quantity,
+        )
+    except (ValidationError, ValueError, TypeError) as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "Added to your shopping bag.")
+
+    return redirect("cart:detail")
+
+
+@require_POST
+def cart_update(request):
+    """Update the quantity of an existing cart line."""
+    item_id = request.POST.get("item_id")
+    quantity = request.POST.get("quantity")
+
+    try:
+        update_item(
+            request=request,
+            item_id=item_id,
+            quantity=quantity,
+        )
+    except (ValidationError, ValueError, TypeError) as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "Your shopping bag has been updated.")
+
+    return redirect("cart:detail")
+
+
+@require_POST
+def cart_remove(request):
+    """Remove a cart line."""
+    item_id = request.POST.get("item_id")
+
+    try:
+        remove_item(
+            request=request,
+            item_id=item_id,
+        )
+    except (ValidationError, ValueError, TypeError) as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "Item removed from your shopping bag.")
+
+    return redirect("cart:detail")

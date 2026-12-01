@@ -25,6 +25,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('allauth.urls')),  # Include the auth urls
     path('customers/', include('apps.customers.urls')),  # Include the customers app urls
+    path('cart/', include('apps.cart.urls')),  # Include the cart app urls
 ]
 
 

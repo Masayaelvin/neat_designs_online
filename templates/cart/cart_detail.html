@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Shopping Bag | Neat Designs{% endblock %}
+
+{% block meta_description %}
+    Review the items in your Neat Designs shopping bag.
+{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'css/cart.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<section class="cart-section">
+    <div class="container">
+
+        <div class="cart-heading">
+            <div>
+                <p class="cart-eyebrow">YOUR SELECTION</p>
+                <h1>Shopping Bag</h1>
+                <p>
+                    {% if total_quantity == 1 %}
+                        1 item in your bag
+                    {% else %}
+                        {{ total_quantity }} items in your bag
+                    {% endif %}
+                </p>
+            </div>
+
+            <a href="{% url 'storefront:shop' %}" class="continue-shopping">
+                Continue shopping
+            </a>
+        </div>
+
+        {% if cart_items %}
+            <div class="cart-layout">
+
+                <div class="cart-items">
+                    {% for item in cart_items %}
+                        <article class="cart-item">
+
+                            <a
+                                href="{% url 'storefront:product_detail' item.variant.product.slug %}"
+                                class="cart-item-image"
+                            >
+                                {% if item.image %}
+                                    <img
+                                        src="{{ item.image.image.url }}"
+                                        alt="{{ item.image.alt_text|default:item.variant.product.name }}"
+                                    >
+                                {% else %}
+                                    <div class="cart-image-placeholder">
+                                        Neat Designs
+                                    </div>
+                                {% endif %}
+                            </a>
+
+                            <div class="cart-item-details">
+
+                                {% if item.variant.product.brand %}
+                                    <p class="cart-item-brand">
+                                        {{ item.variant.product.brand }}
+                                    </p>
+                                {% endif %}
+
+                                <h2>
+                                    <a href="{% url 'storefront:product_detail' item.variant.product.slug %}">
+                                        {{ item.variant.product.name }}
+                                    </a>
+                                </h2>
+
+                                {% if item.option_values %}
+                                    <div class="cart-item-options">
+                                        {% for option in item.option_values %}
+                                            <span>
+                                                {{ option.option_value.option.name }}:
+                                                {{ option.option_value.value }}
+                                            </span>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+
+                                <p class="cart-item-sku">
+                                    SKU: {{ item.variant.sku }}
+                                </p>
+
+                                <div class="cart-item-actions">
+
+                                    <form
+                                        method="post"
+                                        action="{% url 'cart:update' %}"
+                                        class="cart-quantity-form"
+                                    >
+                                        {% csrf_token %}
+
+                                        <input
+                                            type="hidden"
+                                            name="item_id"
+                                            value="{{ item.id }}"
+                                        >
+
+                                        <label for="quantity-{{ item.id }}">
+                                            Quantity
+                                        </label>
+
+                                        <input
+                                            id="quantity-{{ item.id }}"
+                                            type="number"
+                                            name="quantity"
+                                            value="{{ item.quantity }}"
+                                            min="1"
+                                            max="{{ item.stock_quantity }}"
+                                            required
+                                        >
+
+                                        <button type="submit">
+                                            Update
+                                        </button>
+                                    </form>
+
+                                    <form
+                                        method="post"
+                                        action="{% url 'cart:remove' %}"
+                                    >
+                                        {% csrf_token %}
+
+                                        <input
+                                            type="hidden"
+                                            name="item_id"
+                                            value="{{ item.id }}"
+                                        >
+
+                                        <button
+                                            type="submit"
+                                            class="cart-remove-button"
+                                        >
+                                            Remove
+                                        </button>
+                                    </form>
+
+                                </div>
+                            </div>
+
+                            <div class="cart-item-pricing">
+                                <strong>
+                                    KSh {{ item.total_price|floatformat:2 }}
+                                </strong>
+
+                                <span>
+                                    KSh {{ item.unit_price|floatformat:2 }} each
+                                </span>
+                            </div>
+
+                        </article>
+                    {% endfor %}
+                </div>
+
+                <aside class="cart-summary">
+                    <h2>Order Summary</h2>
+
+                    <div class="cart-summary-row">
+                        <span>Items ({{ total_quantity }})</span>
+                        <strong>KSh {{ subtotal|floatformat:2 }}</strong>
+                    </div>
+
+                    <div class="cart-summary-row">
+                        <span>Delivery</span>
+                        <span>Calculated at checkout</span>
+                    </div>
+
+                    <div class="cart-summary-total">
+                        <span>Subtotal</span>
+                        <strong>KSh {{ subtotal|floatformat:2 }}</strong>
+                    </div>
+
+                    <p class="cart-delivery-note">
+                        Nationwide delivery is available. Our standard
+                        delivery rate is KSh 250 for parcels under 4kg.
+                    </p>
+
+                    <p class="cart-checkout-note">
+                        Checkout will be available in the next stage.
+                    </p>
+
+                    <a
+                        href="{% url 'storefront:shop' %}"
+                        class="cart-continue-button"
+                    >
+                        Continue shopping
+                    </a>
+                </aside>
+
+            </div>
+
+        {% else %}
+
+            <div class="empty-cart">
+                <div class="empty-cart-icon">&#128722;</div>
+                <h2>Your bag is waiting for something lovely.</h2>
+                <p>
+                    You haven't added anything to your shopping bag yet.
+                    Explore our collection and find something you love.
+                </p>
+
+                <a href="{% url 'storefront:shop' %}" class="empty-cart-button">
+                    Explore our collection
+                </a>
+            </div>
+
+        {% endif %}
+
+    </div>
+</section>
+
+{% endblock %}
