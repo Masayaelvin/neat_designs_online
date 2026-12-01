@@ -1,3 +1,4 @@
+
 document.addEventListener("DOMContentLoaded", () => {
     const mainImage = document.getElementById("main-product-image");
     const thumbnails = document.querySelectorAll(".gallery-thumbnail");
@@ -24,17 +25,42 @@ document.addEventListener("DOMContentLoaded", () => {
         "product-variant-data"
     );
 
+    const variantInput = document.getElementById("selected-variant-id");
+    const quantityInput = document.getElementById("product-quantity");
+    const addToCartButton = document.getElementById(
+        "add-to-cart-button"
+    );
+
+    const priceElement = document.getElementById("product-price");
+    const feedbackElement = document.getElementById("variant-feedback");
+
+    // Keep the Add to Bag button disabled until a valid variant is selected.
+    function resetCartSelection() {
+        if (variantInput) {
+            variantInput.value = "";
+        }
+
+        if (addToCartButton) {
+            addToCartButton.disabled = true;
+        }
+
+        if (quantityInput) {
+            quantityInput.max = "1";
+            quantityInput.value = "1";
+        }
+    }
+
+    resetCartSelection();
+
     if (!variantDataElement) {
         return;
     }
 
     const variants = JSON.parse(variantDataElement.textContent);
+
     const optionSelects = Array.from(
         document.querySelectorAll(".variant-option")
     );
-
-    const priceElement = document.getElementById("product-price");
-    const feedbackElement = document.getElementById("variant-feedback");
 
     function getSelectedOptions() {
         return Object.fromEntries(
@@ -69,10 +95,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             ([key, value]) => variant.options[key] === value
                         );
 
-                    return (
-                        matchesCurrentOption &&
-                        matchesOtherSelections
-                    );
+                    return matchesCurrentOption && matchesOtherSelections;
                 });
 
                 option.disabled = !available;
@@ -98,11 +121,15 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
         if (optionSelects.length && !allOptionsSelected) {
+            resetCartSelection();
+
             feedbackElement.textContent =
                 "Select your preferred options.";
+
             return;
         }
 
+        // Products without options use their first available variant.
         const variant = variants.find((item) =>
             Object.entries(selected).every(
                 ([key, value]) => item.options[key] === value
@@ -110,8 +137,11 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
         if (!variant) {
+            resetCartSelection();
+
             feedbackElement.textContent =
                 "This combination is not available.";
+
             return;
         }
 
@@ -121,33 +151,32 @@ document.addEventListener("DOMContentLoaded", () => {
                 maximumFractionDigits: 2,
             })}`;
 
-        if (variant.stock > 0) {
-            feedbackElement.textContent =
-                `${variant.stock} available · SKU: ${variant.sku}`;
-        } else {
+        if (variant.stock < 1) {
+            resetCartSelection();
+
             feedbackElement.textContent =
                 "This option is currently out of stock.";
+
+            return;
         }
+
+        // A valid, in-stock variant can now be added to the bag.
+        variantInput.value = variant.id;
+        addToCartButton.disabled = false;
+
+        quantityInput.max = String(variant.stock);
+
+        if (Number(quantityInput.value) > variant.stock) {
+            quantityInput.value = String(variant.stock);
+        }
+
+        feedbackElement.textContent =
+            `${variant.stock} available · SKU: ${variant.sku}`;
     }
 
     optionSelects.forEach((select) => {
         select.addEventListener("change", updateVariant);
     });
 
-    // Products without options can still have a single variant.
-    if (optionSelects.length === 0 && variants.length > 0) {
-        const variant = variants[0];
-
-        priceElement.textContent =
-            `KSh ${Number(variant.price).toLocaleString("en-KE", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-            })}`;
-
-        feedbackElement.textContent = variant.stock > 0
-            ? `${variant.stock} available · SKU: ${variant.sku}`
-            : "This product is currently out of stock.";
-    }
-
-    updateOptionAvailability();
+    updateVariant();
 });

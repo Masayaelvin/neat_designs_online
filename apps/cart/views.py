@@ -41,6 +41,12 @@ def _get_variant_option_values():
 def _get_guest_cart_items(request):
     """Build cart lines from the visitor's session cart."""
     session_cart = request.session.get(SESSION_CART_KEY, {})
+
+    if not isinstance(session_cart, dict):
+        session_cart = {}
+        request.session[SESSION_CART_KEY] = {}
+        request.session.modified = True
+
     valid_quantities = {}
 
     # Ignore malformed variant IDs or invalid quantities.
@@ -88,16 +94,17 @@ def _get_guest_cart_items(request):
 
     for variant in variants:
         variant_id = str(variant.pk)
-        quantity = valid_quantities[variant_id]
-
-        # Never display more units than are currently in stock.
-        quantity = min(quantity, variant.stock_quantity)
+        quantity = min(
+            valid_quantities[variant_id],
+            variant.stock_quantity,
+        )
 
         unit_price = variant.effective_price
         total_price = unit_price * quantity
 
         variant_images = variant.cart_variant_images
         product_images = variant.cart_product_images
+
         image = (
             variant_images[0]
             if variant_images
@@ -115,13 +122,16 @@ def _get_guest_cart_items(request):
             "image": image,
             "option_values": variant.cart_option_values,
             "stock_quantity": variant.stock_quantity,
+            "status": "available",
+            "status_message": "",
+            "can_update": True,
         })
 
         subtotal += total_price
         total_quantity += quantity
         available_ids.add(variant_id)
 
-        # Persist stock adjustments in the guest session.
+        # Persist any quantity adjustment caused by reduced stock.
         if quantity != valid_quantities[variant_id]:
             valid_quantities[variant_id] = quantity
 
@@ -139,8 +149,9 @@ def _get_guest_cart_items(request):
     return cart_items, subtotal, total_quantity
 
 
+
 def _get_customer_cart_items(request):
-    """Build cart lines from the signed-in customer's database cart."""
+    """Build cart lines and availability warnings for a signed-in customer."""
     cart_items = CartItem.objects.filter(
         cart__user=request.user,
     ).select_related(
@@ -170,8 +181,10 @@ def _get_customer_cart_items(request):
 
     for item in cart_items:
         variant = item.variant
+        product = variant.product
+
         variant_images = variant.cart_variant_images
-        product_images = variant.product.cart_product_images
+        product_images = product.cart_product_images
 
         image = (
             variant_images[0]
@@ -181,27 +194,53 @@ def _get_customer_cart_items(request):
             else None
         )
 
-        # Hide items that are no longer available.
-        if (
-            not variant.is_active
-            or variant.product.status != "active"
-            or variant.stock_quantity < 1
-        ):
-            continue
+        status = "available"
+        status_message = ""
+        can_update = True
+
+        if not variant.is_active or product.status != "active":
+            status = "unavailable"
+            status_message = (
+                "This product option is no longer available."
+            )
+            can_update = False
+        elif variant.stock_quantity < 1:
+            status = "unavailable"
+            status_message = (
+                "This item is currently out of stock."
+            )
+            can_update = False
+        elif item.quantity > variant.stock_quantity:
+            status = "stock_changed"
+            status_message = (
+                f"Only {variant.stock_quantity} unit(s) are now "
+                "available. Please adjust your quantity."
+            )
+
+        # Only valid lines contribute to the purchase subtotal.
+        line_total = (
+            item.total_price
+            if status == "available"
+            else Decimal("0.00")
+        )
 
         lines.append({
             "id": item.pk,
             "variant": variant,
             "quantity": item.quantity,
             "unit_price": item.unit_price,
-            "total_price": item.total_price,
+            "total_price": line_total,
             "image": image,
             "option_values": variant.cart_option_values,
             "stock_quantity": variant.stock_quantity,
+            "status": status,
+            "status_message": status_message,
+            "can_update": can_update,
         })
 
-        subtotal += item.total_price
-        total_quantity += item.quantity
+        if status == "available":
+            subtotal += line_total
+            total_quantity += item.quantity
 
     return lines, subtotal, total_quantity
 

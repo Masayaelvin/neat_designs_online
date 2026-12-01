@@ -86,39 +86,46 @@
                                     SKU: {{ item.variant.sku }}
                                 </p>
 
+                                {% if item.status != "available" %}
+                                    <p class="cart-item-warning">
+                                        {{ item.status_message }}
+                                    </p>
+                                {% endif %}
+
                                 <div class="cart-item-actions">
-
-                                    <form
-                                        method="post"
-                                        action="{% url 'cart:update' %}"
-                                        class="cart-quantity-form"
-                                    >
-                                        {% csrf_token %}
-
-                                        <input
-                                            type="hidden"
-                                            name="item_id"
-                                            value="{{ item.id }}"
+                                    {% if item.can_update %}
+                                        <form
+                                            method="post"
+                                            action="{% url 'cart:update' %}"
+                                            class="cart-quantity-form"
                                         >
+                                            {% csrf_token %}
 
-                                        <label for="quantity-{{ item.id }}">
-                                            Quantity
-                                        </label>
+                                            <input
+                                                type="hidden"
+                                                name="item_id"
+                                                value="{{ item.id }}"
+                                            >
 
-                                        <input
-                                            id="quantity-{{ item.id }}"
-                                            type="number"
-                                            name="quantity"
-                                            value="{{ item.quantity }}"
-                                            min="1"
-                                            max="{{ item.stock_quantity }}"
-                                            required
-                                        >
+                                            <label for="quantity-{{ item.id }}">
+                                                Quantity
+                                            </label>
 
-                                        <button type="submit">
-                                            Update
-                                        </button>
-                                    </form>
+                                            <input
+                                                id="quantity-{{ item.id }}"
+                                                type="number"
+                                                name="quantity"
+                                                value="{{ item.quantity }}"
+                                                min="1"
+                                                max="{{ item.stock_quantity }}"
+                                                required
+                                            >
+
+                                            <button type="submit">
+                                                Update
+                                            </button>
+                                        </form>
+                                    {% endif %}
 
                                     <form
                                         method="post"
@@ -144,13 +151,16 @@
                             </div>
 
                             <div class="cart-item-pricing">
-                                <strong>
-                                    KSh {{ item.total_price|floatformat:2 }}
-                                </strong>
-
-                                <span>
-                                    KSh {{ item.unit_price|floatformat:2 }} each
-                                </span>
+                               {% if item.status == "available" %}
+                                    <strong>
+                                        KSh {{ item.total_price|floatformat:2 }}
+                                    </strong>
+                                    <span>
+                                        KSh {{ item.unit_price|floatformat:2 }} each
+                                    </span>
+                                {% else %}
+                                    <strong>Not included in subtotal</strong>
+                                {% endif %}
                             </div>
 
                         </article>

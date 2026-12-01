@@ -171,3 +171,68 @@
         aspect-ratio: 4 / 4.5;
     }
 }
+
+/* Add to Bag */
+
+.add-to-cart-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin-top: 28px;
+    max-width: 420px;
+}
+
+.add-to-cart-quantity {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.add-to-cart-quantity label {
+    color: #514a45;
+    font-size: 0.9rem;
+}
+
+.add-to-cart-quantity input {
+    width: 85px;
+    padding: 11px;
+    border: 1px solid #d9d1ca;
+    background: #fff;
+}
+
+.add-to-cart-button {
+    width: 100%;
+    padding: 16px 22px;
+    border: none;
+    background: #282421;
+    color: #fff;
+    font-size: 0.9rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.add-to-cart-button:hover:not(:disabled) {
+    background: #8d5942;
+}
+
+.add-to-cart-button:disabled {
+    background: #aaa39d;
+    cursor: not-allowed;
+}
+
+
+.cart-item-warning {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border-left: 3px solid #b87942;
+    background: #fbf3eb;
+    color: #754a2b;
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+.cart-item-pricing strong {
+    display: block;
+}
