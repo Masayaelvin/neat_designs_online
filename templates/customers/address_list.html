@@ -1,7 +1,13 @@
 
 {% extends "customers/account/base.html" %}
+{% load static %}
 
 {% block title %}My Delivery Addresses | Neat Designs{% endblock %}
+
+{% block extra_css %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/customers.css' %}">
+{% endblock %}
 
 {% block account_content %}
 <div class="account-page-heading">

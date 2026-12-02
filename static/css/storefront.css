@@ -25,6 +25,16 @@
     --color-success: #347653;
     --color-error: #b33b35;
 
+    /* Compatibility tokens for shared account and auth styles */
+    --color-cream: var(--color-background);
+    --color-ivory: var(--color-surface-muted);
+    --color-copper: var(--color-accent);
+    --color-copper-dark: #81442e;
+    --color-rose-gold: #bd896d;
+    --color-charcoal: var(--color-text);
+    --color-muted: var(--color-text-muted);
+    --color-white: var(--color-surface);
+
     /* Typography */
     --font-heading: Georgia, "Times New Roman", serif;
     --font-body: Arial, Helvetica, sans-serif;
@@ -36,6 +46,54 @@
     /* Effects */
     --shadow-soft: 0 4px 20px rgba(0, 0, 0, 0.05);
     --transition: 0.25s ease;
+}
+
+
+/* =========================================================
+   NOTIFICATION MESSAGES
+   ========================================================= */
+
+.messages-container {
+    width: min(92%, 600px);
+    margin: 24px auto;
+}
+
+.alert {
+    padding: 13px 16px;
+    margin-bottom: 12px;
+    border: 1px solid transparent;
+    border-left: 4px solid currentColor;
+    border-radius: 5px;
+    background: #e9f1f8;
+    color: #315d7c;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.alert-success {
+    background: #eaf4ec;
+    color: #28633b;
+}
+
+.alert-error,
+.alert-danger {
+    background: #fae9e7;
+    color: #963b32;
+}
+
+.alert-warning {
+    background: #fff3d9;
+    color: #79571b;
+}
+
+.alert-info {
+    background: #e9f1f8;
+    color: #315d7c;
+}
+
+.alert-debug {
+    background: var(--color-surface-muted);
+    color: var(--color-secondary);
 }
 
 
@@ -1113,4 +1171,20 @@ p {
     .error-number {
         letter-spacing: -6px;
     }
+}
+
+.bag-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 19px;
+    height: 19px;
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: 50%;
+    background: #b87942;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
 }

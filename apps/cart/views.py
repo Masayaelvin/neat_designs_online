@@ -103,7 +103,7 @@ def _get_guest_cart_items(request):
         total_price = unit_price * quantity
 
         variant_images = variant.cart_variant_images
-        product_images = variant.cart_product_images
+        product_images = variant.product.cart_product_images
 
         image = (
             variant_images[0]

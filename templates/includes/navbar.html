@@ -34,7 +34,12 @@
 
             <a href="{% url 'cart:detail' %}" class="header-action">
                 <span class="action-icon">&#128722;</span>
-                <span>Bag</span>
+                <span>
+                    Bag
+                    {% if cart_quantity %}
+                        <span class="bag-count">{{ cart_quantity }}</span>
+                    {% endif %}
+                </span>
             </a>
         </div>
 
