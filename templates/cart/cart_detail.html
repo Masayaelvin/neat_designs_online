@@ -190,9 +190,12 @@
                         delivery rate is KSh 250 for parcels under 4kg.
                     </p>
 
-                    <p class="cart-checkout-note">
-                        Checkout will be available in the next stage.
-                    </p>
+                    <a
+                        href="{% url 'orders:checkout' %}"
+                        class="cart-checkout-button"
+                    >
+                        Proceed to checkout
+                    </a>
 
                     <a
                         href="{% url 'storefront:shop' %}"

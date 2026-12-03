@@ -1,0 +1,227 @@
+from decimal import Decimal
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.db.models import Prefetch
+from django.shortcuts import get_object_or_404, redirect, render
+
+from apps.cart.models import Cart
+from apps.catalogue.models import VariantOptionValue
+from apps.customers.models import Address
+from apps.delivery.choices import DeliveryMethod
+from apps.delivery.models import CourierDestination
+from apps.delivery.services.delivery import (
+    get_destination_delivery_fee,
+    get_shop_collection_fee,
+)
+from apps.orders.models import Order
+from apps.orders.services import create_order_from_cart
+
+
+@login_required
+def checkout(request):
+    """Display checkout and process order submissions."""
+
+    cart = Cart.objects.filter(
+        user=request.user,
+    ).first()
+
+    if cart is None or not cart.items.exists():
+        messages.info(
+            request,
+            "Your shopping bag is empty. Add some items before checkout.",
+        )
+        return redirect("cart:detail")
+
+    cart_items = cart.items.select_related(
+        "variant",
+        "variant__product",
+    ).prefetch_related(
+        Prefetch(
+            "variant__option_values",
+            queryset=VariantOptionValue.objects.select_related(
+                "option_value",
+                "option_value__option",
+            ),
+        ),
+    )
+
+    checkout_items = []
+    subtotal = Decimal("0.00")
+    has_unavailable_items = False
+
+    for item in cart_items:
+        variant = item.variant
+        product = variant.product
+
+        available = (
+            variant.is_active
+            and product.status == "active"
+            and variant.stock_quantity >= item.quantity
+        )
+
+        current_price = variant.effective_price
+        line_total = (
+            current_price * item.quantity
+            if available
+            else Decimal("0.00")
+        )
+
+        if not available:
+            has_unavailable_items = True
+
+            if not variant.is_active or product.status != "active":
+                status_message = "This product is no longer available."
+            else:
+                status_message = (
+                    f"Only {variant.stock_quantity} unit(s) "
+                    "are currently available."
+                )
+        else:
+            status_message = ""
+
+        checkout_items.append({
+            "product": product,
+            "variant": variant,
+            "quantity": item.quantity,
+            "unit_price": current_price,
+            "line_total": line_total,
+            "available": available,
+            "status_message": status_message,
+        })
+
+        subtotal += line_total
+
+    addresses = Address.objects.filter(
+        customer__user=request.user,
+    ).order_by("-is_default", "-created_at")
+
+    destinations = CourierDestination.objects.filter(
+        courier__slug="parcelgrid",
+        courier__is_active=True,
+        is_active=True,
+    ).select_related("courier")
+
+    selected_address = (
+        addresses.filter(is_default=True).first()
+        or addresses.first()
+    )
+    selected_method = DeliveryMethod.PARCELGRID
+    selected_destination = None
+    delivery_fee = None
+    estimated_total = None
+    errors = []
+
+    if request.method == "POST":
+        action = request.POST.get("action", "estimate")
+        selected_method = request.POST.get("delivery_method", "")
+        address_id = request.POST.get("address_id", "")
+        destination_id = request.POST.get("destination_id", "")
+
+        # Validate the selected saved address.
+        try:
+            selected_address = addresses.filter(
+                pk=address_id,
+            ).first()
+        except (ValidationError, ValueError):
+            selected_address = None
+
+        if selected_address is None:
+            errors.append("Please select a valid saved address.")
+
+        # Validate the delivery method and calculate its fee.
+        if selected_method == DeliveryMethod.PARCELGRID:
+            try:
+                selected_destination = destinations.filter(
+                    pk=destination_id,
+                ).first()
+            except (ValidationError, ValueError):
+                selected_destination = None
+
+            if selected_destination is None:
+                errors.append(
+                    "Please select a valid ParcelGrid destination."
+                )
+            else:
+                try:
+                    delivery_fee = get_destination_delivery_fee(
+                        selected_destination.pk
+                    )
+                except ValidationError as exc:
+                    errors.extend(exc.messages)
+
+        elif selected_method == DeliveryMethod.SHOP_COLLECTION:
+            selected_destination = None
+            delivery_fee = get_shop_collection_fee()
+
+        else:
+            errors.append("Please select a valid delivery method.")
+
+        if has_unavailable_items:
+            errors.append(
+                "Please update your shopping bag before proceeding."
+            )
+
+        if not errors:
+            estimated_total = subtotal + delivery_fee
+
+            if action == "place_order":
+                try:
+                    order = create_order_from_cart(
+                        user=request.user,
+                        address_id=selected_address.pk,
+                        delivery_method=selected_method,
+                        destination_id=(
+                            selected_destination.pk
+                            if selected_destination
+                            else None
+                        ),
+                    )
+                except ValidationError as exc:
+                    errors.extend(exc.messages)
+                    estimated_total = None
+                else:
+                    messages.success(
+                        request,
+                        "Your order has been created successfully.",
+                    )
+                    return redirect(
+                        "orders:confirmation",
+                        order_id=order.pk,
+                    )
+
+    context = {
+        "checkout_items": checkout_items,
+        "addresses": addresses,
+        "subtotal": subtotal,
+        "has_unavailable_items": has_unavailable_items,
+        "destinations": destinations,
+        "selected_address": selected_address,
+        "selected_method": selected_method,
+        "selected_destination": selected_destination,
+        "delivery_fee": delivery_fee,
+        "estimated_total": estimated_total,
+        "errors": errors,
+        "parcelgrid_method": DeliveryMethod.PARCELGRID,
+        "collection_method": DeliveryMethod.SHOP_COLLECTION,
+    }
+
+    return render(request, "orders/checkout.html", context)
+
+
+@login_required
+def order_confirmation(request, order_id):
+    """Show confirmation for an order belonging to the current customer."""
+
+    order = get_object_or_404(
+        Order,
+        pk=order_id,
+        customer=request.user,
+    )
+
+    return render(
+        request,
+        "orders/confirmation.html",
+        {"order": order},
+    )

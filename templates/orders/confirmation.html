@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Order Confirmation | Neat Designs{% endblock %}
+
+{% block content %}
+<section class="checkout-page">
+    <div class="container">
+        <h1>Thank you for your order!</h1>
+
+        <div class="checkout-section">
+            <h2>Order received</h2>
+
+            <p>
+                Your order has been created successfully.
+            </p>
+
+            <p>
+                Order number:
+                <strong>{{ order.order_number }}</strong>
+            </p>
+
+            <p>
+                Status: {{ order.get_status_display }}
+            </p>
+        </div>
+
+        <div class="checkout-section">
+            <h2>Delivery details</h2>
+
+            <p>
+                <strong>Recipient:</strong>
+                {{ order.recipient_name }}
+            </p>
+
+            <p>
+                <strong>Phone:</strong>
+                {{ order.recipient_phone }}
+            </p>
+
+            <p>
+                <strong>Estate:</strong>
+                {{ order.delivery_estate }}
+            </p>
+
+            <p>
+                <strong>Town:</strong>
+                {{ order.delivery_town }}
+            </p>
+
+            <p>
+                <strong>County:</strong>
+                {{ order.delivery_county }}
+            </p>
+
+            <p>
+                <strong>Delivery method:</strong>
+                {{ order.get_delivery_method_display }}
+            </p>
+
+            {% if order.delivery_method == "parcelgrid" %}
+                <h3>ParcelGrid collection station</h3>
+
+                <p>{{ order.courier_name }}</p>
+                <p><strong>{{ order.destination_name }}</strong></p>
+                <p>{{ order.destination_address }}</p>
+            {% elif order.delivery_method == "shop_collection" %}
+                <p>
+                    You will collect your order from the
+                    Neat Designs shop.
+                </p>
+            {% endif %}
+        </div>
+
+        <div class="checkout-section">
+            <h2>Purchased items</h2>
+
+            {% for item in order.items.all %}
+                <div class="checkout-item">
+                    <h3>{{ item.product_name }}</h3>
+
+                    {% if item.product_brand %}
+                        <p>{{ item.product_brand }}</p>
+                    {% endif %}
+
+                    <p>SKU: {{ item.sku }}</p>
+
+                    {% if item.selected_options %}
+                        {% for option, value in item.selected_options.items %}
+                            <p>{{ option }}: {{ value }}</p>
+                        {% endfor %}
+                    {% endif %}
+
+                    <p>Quantity: {{ item.quantity }}</p>
+
+                    <p>
+                        Unit price:
+                        KSh {{ item.unit_price|floatformat:2 }}
+                    </p>
+
+                    <p>
+                        Subtotal:
+                        KSh {{ item.line_total|floatformat:2 }}
+                    </p>
+                </div>
+            {% endfor %}
+
+            <p>
+                Subtotal:
+                KSh {{ order.subtotal|floatformat:2 }}
+            </p>
+
+            <p>
+                Delivery:
+                KSh {{ order.delivery_fee|floatformat:2 }}
+            </p>
+
+            <h3>
+                Total:
+                KSh {{ order.total|floatformat:2 }}
+            </h3>
+        </div>
+
+        <div class="checkout-section">
+            <p>
+                Payment is not yet completed. We'll take you
+                through payment in the next step.
+            </p>
+        </div>
+
+        <a href="{% url 'storefront:home' %}">
+            Continue shopping
+        </a>
+    </div>
+</section>
+{% endblock %}

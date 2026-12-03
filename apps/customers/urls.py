@@ -1,10 +1,19 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import views
 
 app_name = "customers"
 
 urlpatterns = [
+    path(
+        "",
+        RedirectView.as_view(
+            pattern_name="customers:dashboard",
+            permanent=False,
+        ),
+        name="home",
+    ),
     path("addresses/", views.address_list, name="address_list"),
     path("addresses/add/", views.address_create, name="address_create"),
     path(
@@ -23,7 +32,7 @@ urlpatterns = [
         name="address_set_default",
     ),
     path(
-        "account/", 
+        "account/",
         views.dashboard,
         name="dashboard"
     ),

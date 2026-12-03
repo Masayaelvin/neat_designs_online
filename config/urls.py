@@ -21,6 +21,7 @@ from django.conf.urls.static import static
 # from config.views import home 
 
 urlpatterns = [
+    path("checkout/", include("apps.orders.urls")),
     path("", include("apps.storefront.urls")),  # Include the storefront app urls
     path('admin/', admin.site.urls),
     path('accounts/', include('allauth.urls')),  # Include the auth urls
