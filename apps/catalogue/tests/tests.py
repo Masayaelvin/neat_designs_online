@@ -1,9 +1,11 @@
 
 import uuid
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
+from apps.catalogue.admin import ProductVariantAdminForm
 from apps.catalogue.models import (
     Category,
     Product,
@@ -18,6 +20,59 @@ from apps.catalogue.services.category import (
 )
 from apps.catalogue.services.variant import create_product_variant
 from decimal import Decimal
+
+
+User = get_user_model()
+
+
+class ProductVariantAdminFormTests(TestCase):
+    def test_new_variant_form_allows_product_and_option_selection(self):
+        form = ProductVariantAdminForm()
+
+        self.assertFalse(form.fields["product"].disabled)
+        self.assertFalse(form.fields["option_values"].disabled)
+
+    def test_existing_variant_keeps_product_and_options_locked(self):
+        product = Product.objects.create(name="Existing product")
+        variant = ProductVariant.objects.create(
+            product=product,
+            sku="EXISTING-VARIANT",
+        )
+
+        form = ProductVariantAdminForm(instance=variant)
+
+        self.assertTrue(form.fields["product"].disabled)
+        self.assertTrue(form.fields["option_values"].disabled)
+
+    def test_admin_product_autocomplete_returns_products(self):
+        product = Product.objects.create(name="Autocomplete T-shirt")
+        admin_user = User.objects.create_superuser(
+            email="admin@example.com",
+            password="AdminPassword123!",
+        )
+        self.client.force_login(admin_user)
+
+        page = self.client.get("/admin/catalogue/productvariant/add/")
+
+        self.assertEqual(page.status_code, 200)
+        admin_form = page.context["adminform"].form
+        self.assertFalse(admin_form.fields["product"].disabled)
+
+        response = self.client.get(
+            "/admin/autocomplete/",
+            {
+                "app_label": "catalogue",
+                "model_name": "productvariant",
+                "field_name": "product",
+                "term": "Autocomplete",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["results"][0]["id"],
+            str(product.pk),
+        )
 
 
 class ProductCategoryServiceTests(TestCase):

@@ -1,0 +1,23 @@
+{% load i18n %}
+<button
+    class="sticky toggle-nav-sidebar"
+    id="toggle-nav-sidebar"
+    aria-label="{% translate 'Toggle navigation' %}"
+    type="button"
+></button>
+<nav class="sticky" id="nav-sidebar" aria-label="{% translate 'Sidebar' %}">
+    <a class="neat-dashboard-link" href="{% url 'admin:index' %}">
+        <span aria-hidden="true">⌂</span>
+        <span>{% translate "Dashboard" %}</span>
+    </a>
+    <label class="visually-hidden" for="nav-filter">
+        {% translate "Filter navigation items" %}
+    </label>
+    <input
+        type="search"
+        id="nav-filter"
+        placeholder="{% translate 'Filter navigation…' %}"
+        aria-label="{% translate 'Filter navigation items' %}"
+    >
+    {% include "admin/app_list.html" with app_list=available_apps show_changelinks=False %}
+</nav>

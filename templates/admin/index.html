@@ -1,0 +1,334 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/admin-dashboard.css' %}">
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} neat-dashboard{% endblock %}
+{% block content_title %}{% endblock %}
+
+{% block nav-breadcrumbs %}
+    <nav aria-label="Breadcrumbs">
+        <div class="breadcrumbs">Management overview</div>
+    </nav>
+{% endblock %}
+
+{% block content %}
+<section class="dashboard">
+    <header class="dashboard-heading">
+        <div>
+            <p class="eyebrow">NEAT DESIGNS · OPERATIONS</p>
+            <h1>Business overview</h1>
+            <p class="dashboard-subtitle">
+                A live snapshot of activity for {{ range_label|lower }}.
+            </p>
+        </div>
+        <form class="range-filter" method="get" aria-label="Filter dashboard date range">
+            <label for="dashboard-range">Date range</label>
+            <select id="dashboard-range" name="range" onchange="this.form.submit()">
+                {% for option in dashboard_ranges %}
+                    <option value="{{ option.key }}" {% if option.key == selected_range %}selected{% endif %}>
+                        {{ option.label }}
+                    </option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit">Apply</button></noscript>
+        </form>
+    </header>
+
+    <div class="metric-grid">
+        {% if visible.catalogue %}
+            <article class="metric-card">
+                <span class="metric-label">Products</span>
+                <strong class="metric-value">{{ product_count }}</strong>
+                <span class="metric-note">Across all catalogue statuses</span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Active products</span>
+                <strong class="metric-value">{{ product_counts.active|default:0 }}</strong>
+                <span class="metric-note">Available in the catalogue</span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Draft products</span>
+                <strong class="metric-value">{{ product_counts.draft|default:0 }}</strong>
+                <span class="metric-note">Not yet published</span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-label">Archived products</span>
+                <strong class="metric-value">{{ product_counts.archived|default:0 }}</strong>
+                <span class="metric-note">Not currently available</span>
+            </article>
+        {% endif %}
+        {% if visible.categories %}
+            <article class="metric-card">
+                <span class="metric-label">Categories</span>
+                <strong class="metric-value">{{ category_count }}</strong>
+                <span class="metric-note">Product categories configured</span>
+            </article>
+        {% endif %}
+        {% if visible.orders %}
+            <article class="metric-card">
+                <span class="metric-label">Orders</span>
+                <strong class="metric-value">{{ order_count }}</strong>
+                <span class="metric-note">Placed {{ range_label|lower }}</span>
+            </article>
+        {% endif %}
+        {% if visible.customers %}
+            <article class="metric-card">
+                <span class="metric-label">Customers</span>
+                <strong class="metric-value">{{ customer_count }}</strong>
+                <span class="metric-note">{{ new_customer_count }} new {{ range_label|lower }}</span>
+            </article>
+        {% endif %}
+        {% if visible.payments %}
+            <article class="metric-card metric-card-accent">
+                <span class="metric-label">Captured payments</span>
+                {% if revenue_by_currency %}
+                    {% for revenue in revenue_by_currency %}
+                        <strong class="metric-value metric-money">{{ revenue.currency }} {{ revenue.total|floatformat:2 }}</strong>
+                    {% endfor %}
+                {% else %}
+                    <strong class="metric-value">—</strong>
+                    <span class="metric-note">No successful payments in this range</span>
+                {% endif %}
+                {% if revenue_by_currency %}
+                    <span class="metric-note">Successful payments for paid or fulfilled orders</span>
+                {% endif %}
+            </article>
+        {% endif %}
+    </div>
+
+    {% if visible.orders or visible.payments %}
+        <div class="dashboard-grid">
+            {% if visible.orders %}
+                <section class="dashboard-panel chart-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Order activity</h2>
+                            <p>Orders placed by day</p>
+                        </div>
+                        <span class="panel-total">{{ order_count }} total</span>
+                    </div>
+                    {% if has_orders %}
+                        <div class="chart-scroll">
+                            <ol class="bar-chart" aria-label="Daily order counts">
+                                {% for day in order_series %}
+                                    <li aria-label="{{ day.label }}: {{ day.count }} orders">
+                                        <span class="bar-value">{{ day.count }}</span>
+                                        <span class="bar-column" style="--bar-height: {{ day.height }}%"></span>
+                                        <span class="bar-label">{{ day.label }}</span>
+                                    </li>
+                                {% endfor %}
+                            </ol>
+                        </div>
+                    {% else %}
+                        <p class="empty-state">No orders were placed in this date range.</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+
+            {% if visible.payments %}
+                <section class="dashboard-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Payment status</h2>
+                            <p>Payment attempts in this date range</p>
+                        </div>
+                        <span class="panel-total">{{ payment_count }} total</span>
+                    </div>
+                    {% if payment_count %}
+                        <ul class="status-list">
+                            {% for status in payment_statuses %}
+                                <li>
+                                    <span>{{ status.label }}</span>
+                                    <strong>{{ status.count }}</strong>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="empty-state">No payment activity in this date range.</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+
+            {% if visible.orders %}
+                <section class="dashboard-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Order status</h2>
+                            <p>Current status of orders placed in this date range</p>
+                        </div>
+                    </div>
+                    {% if has_orders %}
+                        <ul class="status-list">
+                            {% for status in order_statuses %}
+                                <li>
+                                    <span>{{ status.label }}</span>
+                                    <strong>{{ status.count }}</strong>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="empty-state">Order status data will appear here when orders arrive.</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+
+            {% if visible.payments %}
+                <section class="dashboard-panel chart-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Captured payment trend</h2>
+                            <p>Successful payments for paid, processing, or fulfilled orders</p>
+                        </div>
+                    </div>
+                    {% if revenue_series %}
+                        {% for series in revenue_series %}
+                            <h3 class="currency-heading">{{ series.currency }}</h3>
+                            <div class="chart-scroll">
+                                <ol class="bar-chart revenue-chart" aria-label="Daily captured {{ series.currency }} amounts">
+                                    {% for day in series.days %}
+                                        <li aria-label="{{ day.label }}: {{ series.currency }} {{ day.count|floatformat:2 }}">
+                                            <span class="bar-value">{{ day.count|floatformat:0 }}</span>
+                                            <span class="bar-column" style="--bar-height: {{ day.height }}%"></span>
+                                            <span class="bar-label">{{ day.label }}</span>
+                                        </li>
+                                    {% endfor %}
+                                </ol>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="empty-state">No received payments in this date range.</p>
+                    {% endif %}
+                </section>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <div class="dashboard-grid activity-grid">
+        {% if visible.orders %}
+            <section class="dashboard-panel table-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Recent orders</h2>
+                        <p>Latest orders placed {{ range_label|lower }}</p>
+                    </div>
+                    <a href="{% url 'admin:orders_order_changelist' %}">View orders</a>
+                </div>
+                {% if recent_orders %}
+                    <div class="table-scroll">
+                        <table>
+                            <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Total</th></tr></thead>
+                            <tbody>
+                                {% for order in recent_orders %}
+                                    <tr>
+                                        <td><a href="{% url 'admin:orders_order_change' order.pk %}">{{ order.order_number }}</a></td>
+                                        <td>{{ order.customer_email }}</td>
+                                        <td><span class="status-pill">{{ order.get_status_display }}</span></td>
+                                        <td>{{ order.currency }} {{ order.total|floatformat:2 }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">There are no recent orders to display.</p>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if visible.catalogue %}
+            <section class="dashboard-panel table-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Recently added products</h2>
+                        <p>Latest catalogue additions</p>
+                    </div>
+                    <a href="{% url 'admin:catalogue_product_changelist' %}">View catalogue</a>
+                </div>
+                {% if recent_products %}
+                    <div class="table-scroll">
+                        <table>
+                            <thead><tr><th>Product</th><th>Status</th><th>Price</th></tr></thead>
+                            <tbody>
+                                {% for product in recent_products %}
+                                    <tr>
+                                        <td><a href="{% url 'admin:catalogue_product_change' product.pk %}">{{ product.name }}</a></td>
+                                        <td><span class="status-pill">{{ product.get_status_display }}</span></td>
+                                        <td>{{ product.base_price|floatformat:2 }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No products have been added yet.</p>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if visible.customers %}
+            <section class="dashboard-panel table-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Recent customer registrations</h2>
+                        <p>Customer profiles created {{ range_label|lower }}</p>
+                    </div>
+                    <a href="{% url 'admin:customers_customerprofile_changelist' %}">View customers</a>
+                </div>
+                {% if recent_customers %}
+                    <div class="table-scroll">
+                        <table>
+                            <thead><tr><th>Email</th><th>Phone</th><th>Joined</th></tr></thead>
+                            <tbody>
+                                {% for customer in recent_customers %}
+                                    <tr>
+                                        <td><a href="{% url 'admin:customers_customerprofile_change' customer.pk %}">{{ customer.user.email }}</a></td>
+                                        <td>{{ customer.phone_number|default:"—" }}</td>
+                                        <td>{{ customer.created_at|date:"M j, Y" }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No customer registrations in this date range.</p>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if visible.payments %}
+            <section class="dashboard-panel table-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Recent payments</h2>
+                        <p>Latest payment attempts {{ range_label|lower }}</p>
+                    </div>
+                    <a href="{% url 'admin:orders_payment_changelist' %}">View payments</a>
+                </div>
+                {% if recent_payments %}
+                    <div class="table-scroll">
+                        <table>
+                            <thead><tr><th>Method</th><th>Status</th><th>Amount</th><th>Received</th></tr></thead>
+                            <tbody>
+                                {% for payment in recent_payments %}
+                                    <tr>
+                                        <td>{{ payment.get_method_display }}</td>
+                                        <td><span class="status-pill">{{ payment.get_status_display }}</span></td>
+                                        <td>{{ payment.currency }} {{ payment.amount|floatformat:2 }}</td>
+                                        <td>{{ payment.created_at|date:"M j, Y" }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No payment activity in this date range.</p>
+                {% endif %}
+            </section>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

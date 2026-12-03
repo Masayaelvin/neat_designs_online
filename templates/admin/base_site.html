@@ -1,0 +1,56 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}{{ title|default:"Management" }} | Neat Designs{% endblock %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/admin-platform.css' %}">
+{% endblock %}
+
+{% block branding %}
+    <a class="neat-brand" href="{% url 'admin:index' %}" aria-label="Neat Designs dashboard">
+        <span class="neat-brand-mark" aria-hidden="true">N</span>
+        <span class="neat-brand-copy">
+            <span class="neat-brand-name">NEAT DESIGNS</span>
+            <span class="neat-brand-tagline">Designing Elegance. Tailored for You.</span>
+        </span>
+    </a>
+{% endblock %}
+
+{% block usertools %}
+    {% if has_permission %}
+        <div id="user-tools" class="neat-user-tools">
+            <span class="neat-user-identity">
+                {% translate "Welcome," %}
+                <strong>{% firstof user.get_short_name user.get_username %}</strong>
+            </span>
+            <div class="neat-user-actions">
+                {% if site_url %}
+                    <a class="neat-header-link" href="{{ site_url }}">{% translate "View site" %}</a>
+                {% endif %}
+                {% if user.is_active and user.is_staff %}
+                    {% url "django-admindocs-docroot" as docsroot %}
+                    {% if docsroot %}
+                        <a class="neat-header-link" href="{{ docsroot }}">{% translate "Documentation" %}</a>
+                    {% endif %}
+                {% endif %}
+                {% if user.has_usable_password %}
+                    <a class="neat-header-link" href="{% url 'admin:password_change' %}">
+                        {% translate "Change password" %}
+                    </a>
+                {% endif %}
+                <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+                    {% csrf_token %}
+                    <button type="submit">{% translate "Log out" %}</button>
+                </form>
+                {% include "admin/color_theme_toggle.html" %}
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script src="{% static 'js/admin-navigation.js' %}" defer></script>
+{% endblock %}

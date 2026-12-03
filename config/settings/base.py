@@ -35,7 +35,7 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    'apps.admin_platform.apps.NeatAdminConfig',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 
     "django.contrib.sites",
+    "apps.admin_platform.apps.AdminPlatformConfig",
     
     'apps.accounts.apps.AccountsConfig',
     'apps.customers.apps.CustomersConfig',
@@ -171,7 +172,7 @@ ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_EMAIL_VERIFICATION = "optional" #to be changed to "mandatory" in production
 ACCOUNT_UNIQUE_EMAIL = True
 
-LOGIN_REDIRECT_URL = "/"
+LOGIN_REDIRECT_URL = "/customers/account/"
 LOGOUT_REDIRECT_URL = "/"
 
 # Google OAuth

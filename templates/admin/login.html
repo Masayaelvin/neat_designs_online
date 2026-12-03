@@ -1,0 +1,77 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}{% translate "Staff sign in" %} | Neat Designs{% endblock %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/admin-platform.css' %}">
+    <link rel="stylesheet" href="{% static 'css/admin-login.css' %}">
+    {{ form.media }}
+{% endblock %}
+
+{% block bodyclass %}neat-admin-login{% endblock %}
+{% block usertools %}{% endblock %}
+{% block nav-global %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}{% endblock %}
+
+{% block content %}
+<div class="login-layout">
+    <a class="login-brand" href="{% url 'admin:index' %}">
+        <span class="neat-brand-mark" aria-hidden="true">N</span>
+        <span class="neat-brand-copy">
+            <span class="neat-brand-name">NEAT DESIGNS</span>
+            <span class="neat-brand-tagline">Designing Elegance. Tailored for You.</span>
+        </span>
+    </a>
+
+    <section class="login-card" aria-labelledby="login-title">
+        <p class="eyebrow">MANAGEMENT PLATFORM</p>
+        <h1 id="login-title">{% translate "Staff sign in" %}</h1>
+        <p class="login-intro">{% translate "Use your staff account to continue." %}</p>
+
+        {% if form.errors and not form.non_field_errors %}
+            <p class="login-error" role="alert">
+                {% translate "Please correct the error below." %}
+            </p>
+        {% endif %}
+        {% for error in form.non_field_errors %}
+            <p class="login-error" role="alert">{{ error }}</p>
+        {% endfor %}
+        {% if user.is_authenticated %}
+            <p class="login-error" role="alert">
+                {% blocktranslate %}You are signed in as {{ username }}, but that account is not authorized to access this page.{% endblocktranslate %}
+            </p>
+        {% endif %}
+
+        <form action="{{ app_path }}" method="post" id="login-form">
+            {% csrf_token %}
+            <div class="login-field">
+                {{ form.username.label_tag }}
+                {{ form.username }}
+                {{ form.username.errors }}
+            </div>
+            <div class="login-field">
+                {{ form.password.label_tag }}
+                <div class="password-control">
+                    {{ form.password }}
+                    <button
+                        type="button"
+                        class="password-toggle"
+                        aria-controls="id_password"
+                        aria-pressed="false"
+                    >{% translate "Show" %}</button>
+                </div>
+                {{ form.password.errors }}
+            </div>
+            <input type="hidden" name="next" value="{{ next }}">
+            <button type="submit" class="login-submit">{% translate "Sign in" %}</button>
+        </form>
+    </section>
+
+    <p class="login-footer">NEAT DESIGNS · {% translate "Authorized staff only" %}</p>
+</div>
+<script src="{% static 'js/admin-login.js' %}" defer></script>
+{% endblock %}
