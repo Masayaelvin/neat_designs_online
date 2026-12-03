@@ -1,12 +1,25 @@
-
 from django import forms
 from django.contrib import admin
 from django.contrib.admin.widgets import FilteredSelectMultiple
-from django.core.exceptions import ValidationError
-from django.utils.html import format_html
+from django.db import transaction
 from django.forms.models import BaseInlineFormSet
 
-from apps.catalogue.services.product import activate_product   
+from apps.catalogue.services.product import (
+    activate_product,
+    delete_product,
+)
+
+from apps.catalogue.services.product_image import (
+    create_product_image,
+    delete_product_image,
+    set_primary_product_image,
+    update_product_image,
+)
+
+from apps.catalogue.services.variant import (
+    create_product_variant,
+    validate_variant_combination,
+)
 
 from .models import (
     Category,
@@ -16,21 +29,6 @@ from .models import (
     ProductOptionAssignment,
     ProductOptionValue,
     ProductVariant,
-)
-from .services.product_image import (
-    create_product_image,
-    delete_product_image,
-    set_primary_product_image,
-)
-from .services.variant import (
-    create_product_variant,
-    validate_variant_combination,
-)
-from django.db import transaction
-
-from .services.product import (
-    activate_product,
-    delete_product,
 )
 
 
@@ -95,22 +93,31 @@ class ProductImageInlineFormSet(BaseInlineFormSet):
         )
 
     def save_existing(self, form, instance, commit=True):
-        """Save image edits and enforce primary-image selection."""
+        """Update an existing image through the catalogue service."""
         if not commit:
-            return super().save_existing(form, instance, commit=False)
+            return form.save(commit=False)
 
-        image = super().save_existing(form, instance, commit=True)
+        image = (
+            form.cleaned_data["image"]
+            if "image" in form.changed_data
+            else None
+        )
 
-        if image.is_primary:
-            set_primary_product_image(product_image=image)
+        updated_image = update_product_image(
+            product_image=instance,
+            image=image,
+            variant=form.cleaned_data["variant"],
+            alt_text=form.cleaned_data["alt_text"],
+            is_primary=form.cleaned_data["is_primary"],
+            display_order=form.cleaned_data["display_order"],
+        )
 
-        return image
-
+        return updated_image
     
     def clean(self):
         """
-        Ensure active products have at least one image
-        after all inline additions and deletions.
+        Ensure active products retain at least one image
+        after inline additions and deletions.
         """
         super().clean()
 
@@ -120,15 +127,12 @@ class ProductImageInlineFormSet(BaseInlineFormSet):
         remaining_images = 0
 
         for form in self.forms:
-            # Ignore forms that failed validation.
             if not hasattr(form, "cleaned_data"):
                 continue
 
-            # Exclude images marked for deletion.
             if form.cleaned_data.get("DELETE", False):
                 continue
 
-            # Count existing images and newly uploaded images.
             if form.cleaned_data.get("image"):
                 remaining_images += 1
 
@@ -505,18 +509,6 @@ class ProductImageAdminForm(forms.ModelForm):
                 "to the selected product."
             )
 
-        # Check the image limit when creating a new image.
-        if product and not self.instance.pk:
-            image_count = ProductImage.objects.filter(
-                product=product
-            ).count()
-
-            if image_count >= 5:
-                raise forms.ValidationError(
-                    "This product already has the maximum "
-                    "of 5 images."
-                )
-
         return cleaned_data
 
 
@@ -550,9 +542,9 @@ class ProductImageAdmin(admin.ModelAdmin):
     )
 
     def save_model(self, request, obj, form, change):
-        """Save images through the catalogue image service."""
+        """Create or update images through the catalogue service."""
         if not change:
-            create_product_image(
+            created_image = create_product_image(
                 product=obj.product,
                 variant=obj.variant,
                 image=obj.image,
@@ -560,12 +552,37 @@ class ProductImageAdmin(admin.ModelAdmin):
                 is_primary=obj.is_primary,
                 display_order=obj.display_order,
             )
+
+            # Synchronize the admin instance with the saved object.
+            obj.pk = created_image.pk
+            obj._state.adding = False
+            obj._state.db = created_image._state.db
+
+            obj.image = created_image.image
+            obj.display_image = created_image.display_image
+            obj.thumbnail_image = created_image.thumbnail_image
+            obj.uploaded_at = created_image.uploaded_at
+
             return
 
-        super().save_model(request, obj, form, change)
+        image = (
+            form.cleaned_data["image"]
+            if "image" in form.changed_data
+            else None
+        )
 
-        if obj.is_primary:
-            set_primary_product_image(product_image=obj)
+        updated_image = update_product_image(
+            product_image=obj,
+            image=image,
+            variant=obj.variant,
+            alt_text=obj.alt_text,
+            is_primary=obj.is_primary,
+            display_order=obj.display_order,
+        )
+
+        obj.image = updated_image.image
+        obj.display_image = updated_image.display_image
+        obj.thumbnail_image = updated_image.thumbnail_image
 
     def delete_model(self, request, obj):
         """Delete an image through the catalogue service."""

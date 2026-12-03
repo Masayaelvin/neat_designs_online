@@ -7,7 +7,7 @@ from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.cart.models import Cart
-from apps.catalogue.models import VariantOptionValue
+from apps.catalogue.models import ProductImage, VariantOptionValue
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.delivery.models import CourierDestination
@@ -15,9 +15,13 @@ from apps.delivery.services.delivery import (
     get_destination_delivery_fee,
     get_shop_collection_fee,
 )
+import logging
+
+from apps.orders.services.email import send_order_confirmation_email
 from apps.orders.models import Order
 from apps.orders.services import create_order_from_cart
 
+logger = logging.getLogger(__name__)
 
 @login_required
 def checkout(request):
@@ -45,6 +49,14 @@ def checkout(request):
                 "option_value__option",
             ),
         ),
+        Prefetch(
+            "variant__product__images",
+            queryset=ProductImage.objects.order_by(
+                "-is_primary",
+                "display_order",
+            ),
+            to_attr="checkout_images",
+        ),
     )
 
     checkout_items = []
@@ -54,6 +66,59 @@ def checkout(request):
     for item in cart_items:
         variant = item.variant
         product = variant.product
+
+# Prefer the image assigned to the selected variant.
+        product_images = product.checkout_images
+
+        variant_image = next(
+            (
+                image
+                for image in product_images
+                if image.variant_id == variant.pk
+            ),
+            None,
+        )
+
+        # Fall back to the product's primary image.
+        product_images_only = [
+            image
+            for image in product_images
+            if image.variant_id is None
+        ]
+
+        primary_product_image = next(
+            (
+                image
+                for image in product_images_only
+                if image.is_primary
+            ),
+            None,
+        )
+
+        selected_image = (
+            variant_image
+            or primary_product_image
+            or (
+                product_images_only[0]
+                if product_images_only
+                else None
+            )
+            or (
+                product_images[0]
+                if product_images
+                else None
+            )
+        )
+
+        image_url = ""
+
+        if selected_image:
+            image_file = (
+                selected_image.thumbnail_image
+                if selected_image.thumbnail_image
+                else selected_image.image
+            )
+            image_url = image_file.url       
 
         available = (
             variant.is_active
@@ -89,6 +154,7 @@ def checkout(request):
             "line_total": line_total,
             "available": available,
             "status_message": status_message,
+            "image_url": image_url,
         })
 
         subtotal += line_total
@@ -182,10 +248,27 @@ def checkout(request):
                     errors.extend(exc.messages)
                     estimated_total = None
                 else:
-                    messages.success(
-                        request,
-                        "Your order has been created successfully.",
-                    )
+                    try:
+                        send_order_confirmation_email(order)
+                    except Exception:
+                        logger.exception(
+                            "Failed to send confirmation email for order %s",
+                            order.order_number,
+                        )
+                        messages.warning(
+                            request,
+                            "Your order was created, but we could not "
+                            "send the confirmation email. Please contact "
+                            "us if you need assistance.",
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            "Your order was created successfully. "
+                            "A confirmation email has been sent to "
+                            f"{order.customer_email}.",
+                        )
+
                     return redirect(
                         "orders:confirmation",
                         order_id=order.pk,

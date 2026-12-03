@@ -1,0 +1,52 @@
+
+NEAT DESIGNS
+Designing Elegance. Tailored for You.
+
+Thank you for your order, {{ order.customer_name }}.
+
+ORDER DETAILS
+Order number: {{ order.order_number }}
+Status: {{ order.get_status_display }}
+Date: {{ order.created_at|date:"d M Y, H:i" }}
+
+ITEMS ORDERED
+{% for email_item in email_items %}
+{% with item=email_item.item %}
+{{ item.product_name }}
+Brand: {{ item.product_brand }}
+SKU: {{ item.sku }}
+{% for option, value in item.selected_options.items %}
+{{ option }}: {{ value }}
+{% endfor %}
+Quantity: {{ item.quantity }}
+Unit price: KSh {{ item.unit_price|floatformat:2 }}
+Line total: KSh {{ item.line_total|floatformat:2 }}
+
+{% endwith %}
+{% endfor %}
+
+DELIVERY DETAILS
+Method: {{ order.get_delivery_method_display }}
+Recipient: {{ order.recipient_name }}
+Phone: {{ order.recipient_phone }}
+Address: {{ order.delivery_estate }}, {{ order.delivery_town }}, {{ order.delivery_county }}
+
+{% if order.delivery_method == "parcelgrid" %}
+Courier: {{ order.courier_name }}
+Collection station: {{ order.destination_name }}
+Station address: {{ order.destination_address }}
+{% elif order.delivery_method == "shop_collection" %}
+We'll share shop collection arrangements with you.
+{% endif %}
+
+ORDER TOTAL
+Subtotal: KSh {{ order.subtotal|floatformat:2 }}
+Delivery: KSh {{ order.delivery_fee|floatformat:2 }}
+Total: KSh {{ order.total|floatformat:2 }}
+
+{% if order.status == "pending_payment" %}
+Your order is awaiting payment. We will update you when your payment has been confirmed.
+{% endif %}
+
+Thank you for shopping with Neat Designs.
+Designing Elegance. Tailored for You.

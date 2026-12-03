@@ -31,7 +31,7 @@
                     <div class="product-gallery-main">
                         <img
                             id="main-product-image"
-                            src="{{ images.0.image.url }}"
+                            src="{% if images.0.display_image %}{{ images.0.display_image.url }}{% else %}{{ images.0.image.url }}{% endif %}"
                             alt="{{ images.0.alt_text|default:product.name }}"
                         >
                     </div>
@@ -42,13 +42,14 @@
                                 <button
                                     type="button"
                                     class="gallery-thumbnail {% if forloop.first %}active{% endif %}"
-                                    data-image="{{ image.image.url }}"
+                                    data-image="{% if image.display_image %}{{ image.display_image.url }}{% else %}{{ image.image.url }}{% endif %}"
                                     data-alt="{{ image.alt_text|default:product.name }}"
                                     aria-label="View product image {{ forloop.counter }}"
                                 >
                                     <img
-                                        src="{{ image.image.url }}"
+                                        src="{% if image.thumbnail_image %}{{ image.thumbnail_image.url }}{% elif image.display_image %}{{ image.display_image.url }}{% else %}{{ image.image.url }}{% endif %}"
                                         alt=""
+                                        loading="lazy"
                                     >
                                 </button>
                             {% endfor %}

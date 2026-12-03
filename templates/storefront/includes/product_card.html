@@ -5,11 +5,13 @@
        class="product-card-image">
 
         {% if product.storefront_images %}
-            <img
-                src="{{ product.storefront_images.0.image.url }}"
-                alt="{{ product.storefront_images.0.alt_text|default:product.name }}"
-                loading="lazy"
-            >
+            {% with image=product.storefront_images.0 %}
+                <img
+                    src="{% if image.thumbnail_image %}{{ image.thumbnail_image.url }}{% else %}{{ image.image.url }}{% endif %}"
+                    alt="{{ image.alt_text|default:product.name }}"
+                    loading="lazy"
+                >
+            {% endwith %}
         {% else %}
             <div class="product-image-placeholder">
                 <span>Neat Designs</span>

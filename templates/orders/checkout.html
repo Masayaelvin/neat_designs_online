@@ -1,46 +1,24 @@
-
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Checkout | Neat Designs{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'css/checkout.css' %}">
+{% endblock %}
 
 {% block content %}
 <section class="checkout-page">
     <div class="container">
-        <h1>Checkout</h1>
 
-        <div class="checkout-section">
-            <h2>Your Order</h2>
-
-            {% for item in checkout_items %}
-                <div class="checkout-item">
-                    <h3>{{ item.product.name }}</h3>
-
-                    <p>SKU: {{ item.variant.sku }}</p>
-                    <p>Quantity: {{ item.quantity }}</p>
-                    <p>
-                        Unit price:
-                        KSh {{ item.unit_price|floatformat:2 }}
-                    </p>
-                    <p>
-                        Subtotal:
-                        KSh {{ item.line_total|floatformat:2 }}
-                    </p>
-
-                    {% if not item.available %}
-                        <p class="error-message">
-                            {{ item.status_message }}
-                        </p>
-                    {% endif %}
-                </div>
-            {% endfor %}
-
-            <h3>
-                Order subtotal: KSh {{ subtotal|floatformat:2 }}
-            </h3>
+        <div class="checkout-heading">
+            <span class="checkout-eyebrow">NEAT DESIGNS</span>
+            <h1>Checkout</h1>
+            <p>Review your order and choose how you'd like to receive it.</p>
         </div>
 
         {% if errors %}
-            <div class="error-message">
+            <div class="checkout-alert checkout-alert-error">
                 {% for error in errors %}
                     <p>{{ error }}</p>
                 {% endfor %}
@@ -48,214 +26,353 @@
         {% endif %}
 
         {% if has_unavailable_items %}
-            <p class="error-message">
-                Please update your shopping bag before proceeding.
-            </p>
+            <div class="checkout-alert checkout-alert-error">
+                <p>
+                    Some items in your shopping bag are unavailable.
+                    Please update your bag before proceeding.
+                </p>
+            </div>
         {% elif not addresses %}
-            <p class="error-message">
-                You need to add a saved address before checkout.
-            </p>
-            <a href="{% url 'cart:detail' %}">
-                Return to shopping bag
-            </a>
+            <div class="checkout-alert checkout-alert-error">
+                <p>You need to add a saved address before checkout.</p>
+                <a href="{% url 'cart:detail' %}">
+                    Return to shopping bag
+                </a>
+            </div>
         {% else %}
-            <form method="post">
-                {% csrf_token %}
 
-                <div class="checkout-section">
-                    <h2>Recipient Details</h2>
+            <div class="checkout-layout">
 
-                    <label for="address_id">
-                        Select a saved address
-                    </label>
+                <div class="checkout-main">
 
-                    <select
-                        name="address_id"
-                        id="address_id"
-                        required
-                    >
-                        <option value="">Choose an address</option>
-
-                        {% for address in addresses %}
-                            <option
-                                value="{{ address.pk }}"
-                                {% if address == selected_address %}
-                                    selected
-                                {% endif %}
-                            >
-                                {{ address.label }} -
-                                {{ address.recipient_name }} -
-                                {{ address.town }},
-                                {{ address.county }}
-                                {% if address.is_default %}
-                                    (Default)
-                                {% endif %}
-                            </option>
-                        {% endfor %}
-                    </select>
-
-                    {% if selected_address %}
-                        <div class="checkout-address">
-                            <strong>
-                                {{ selected_address.recipient_name }}
-                            </strong>
-                            <p>{{ selected_address.recipient_phone }}</p>
-                            <p>
-                                {{ selected_address.estate }},
-                                {{ selected_address.town }}
-                            </p>
-                            <p>{{ selected_address.county }}</p>
+                    <div class="checkout-card">
+                        <div class="checkout-card-heading">
+                            <span class="checkout-step">01</span>
+                            <div>
+                                <h2>Your Order</h2>
+                                <p>Items you're purchasing</p>
+                            </div>
                         </div>
-                    {% endif %}
-                </div>
 
-                <div class="checkout-section">
-                    <h2>Delivery Method</h2>
+                        <div class="checkout-items">
+                            {% for item in checkout_items %}
+                                <div class="checkout-item">
+                                    <div class="checkout-item-info">
+                                        {% if item.image_url %}
+                                            <img
+                                                class="checkout-item-image"
+                                                src="{{ item.image_url }}"
+                                                alt="{{ item.product.name }}"
+                                                loading="lazy"
+                                            >
+                                        {% endif %}
+                                        <div class="checkout-item-details">
+                                            <h3>{{ item.product.name }}</h3>
 
-                    <div class="delivery-option">
-                        <label>
-                            <input
-                                type="radio"
-                                name="delivery_method"
-                                value="{{ parcelgrid_method }}"
-                                {% if selected_method == parcelgrid_method %}
-                                    checked
-                                {% endif %}
-                            >
-                            ParcelGrid delivery
-                        </label>
-                        <p>
-                            Collect your parcel from a selected
-                            ParcelGrid destination.
-                        </p>
+                                            <p class="checkout-item-meta">
+                                                SKU: {{ item.variant.sku }}
+                                            </p>
+
+                                            <p class="checkout-item-meta">
+                                                Quantity: {{ item.quantity }}
+                                            </p>
+
+                                            {% if not item.available %}
+                                                <p class="checkout-item-error">
+                                                    {{ item.status_message }}
+                                                </p>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+
+                                    <div class="checkout-item-pricing">
+                                        <span>
+                                            KSh {{ item.unit_price|floatformat:2 }}
+                                            each
+                                        </span>
+                                        <strong>
+                                            KSh {{ item.line_total|floatformat:2 }}
+                                        </strong>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="checkout-subtotal">
+                            <span>Order subtotal</span>
+                            <strong>
+                                KSh {{ subtotal|floatformat:2 }}
+                            </strong>
+                        </div>
                     </div>
 
-                    <div class="delivery-option">
-                        <label>
-                            <input
-                                type="radio"
-                                name="delivery_method"
-                                value="{{ collection_method }}"
-                                {% if selected_method == collection_method %}
-                                    checked
-                                {% endif %}
-                            >
-                            Neat Designs shop collection
-                        </label>
-                        <p>
-                            Collect your order directly from our shop.
-                            <strong>Free</strong>
-                        </p>
-                    </div>
-                </div>
+                    <form method="post" class="checkout-form">
+                        {% csrf_token %}
 
-                <div class="checkout-section">
-                    <h2>ParcelGrid Destination</h2>
+                        <div class="checkout-card">
+                            <div class="checkout-card-heading">
+                                <span class="checkout-step">02</span>
+                                <div>
+                                    <h2>Recipient Details</h2>
+                                    <p>Where should we direct your order?</p>
+                                </div>
+                            </div>
 
-                    <p>
-                        Select the ParcelGrid station where you
-                        would like to collect your parcel.
-                    </p>
+                            <div class="checkout-field">
+                                <label for="address_id">
+                                    Select a saved address
+                                </label>
 
-                    <label for="destination_id">
-                        Available destinations
-                    </label>
+                                <select
+                                    name="address_id"
+                                    id="address_id"
+                                    required
+                                >
+                                    <option value="">
+                                        Choose an address
+                                    </option>
 
-                    <select
-                        name="destination_id"
-                        id="destination_id"
-                    >
-                        <option value="">
-                            Choose a ParcelGrid destination
-                        </option>
+                                    {% for address in addresses %}
+                                        <option
+                                            value="{{ address.pk }}"
+                                            {% if address == selected_address %}
+                                                selected
+                                            {% endif %}
+                                        >
+                                            {{ address.label }} -
+                                            {{ address.recipient_name }} -
+                                            {{ address.town }},
+                                            {{ address.county }}
+                                            {% if address.is_default %}
+                                                (Default)
+                                            {% endif %}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
 
-                        {% for destination in destinations %}
-                            <option
-                                value="{{ destination.pk }}"
-                                {% if destination == selected_destination %}
-                                    selected
-                                {% endif %}
-                            >
-                                {{ destination.destination_name }} -
-                                {{ destination.town }},
-                                {{ destination.county }}
-                            </option>
-                        {% endfor %}
-                    </select>
+                            {% if selected_address %}
+                                <div class="checkout-address">
+                                    <span class="checkout-address-label">
+                                        SELECTED RECIPIENT
+                                    </span>
+                                    <strong>
+                                        {{ selected_address.recipient_name }}
+                                    </strong>
+                                    <p>{{ selected_address.recipient_phone }}</p>
+                                    <p>
+                                        {{ selected_address.estate }},
+                                        {{ selected_address.town }}
+                                    </p>
+                                    <p>{{ selected_address.county }}</p>
+                                </div>
+                            {% endif %}
+                        </div>
 
-                    {% if not destinations %}
-                        <p>
-                            No ParcelGrid destinations are currently
-                            configured. Please contact us for assistance.
-                        </p>
-                    {% endif %}
-                </div>
-                
-                <input type="hidden" name="action" value="estimate">
-                    <button type="submit">
-                        Update delivery estimate
-                    </button>
-            </form>
-        {% endif %}
+                        <div class="checkout-card">
+                            <div class="checkout-card-heading">
+                                <span class="checkout-step">03</span>
+                                <div>
+                                    <h2>Delivery Method</h2>
+                                    <p>Choose how you'd like to receive your order.</p>
+                                </div>
+                            </div>
 
-        {% if estimated_total != None %}
-            <div class="checkout-section">
-                <h2>Order Summary</h2>
+                            <div class="checkout-delivery-options">
 
-                <p>
-                    Subtotal:
-                    KSh {{ subtotal|floatformat:2 }}
-                </p>
+                                <label class="checkout-delivery-option">
+                                    <input
+                                        type="radio"
+                                        name="delivery_method"
+                                        value="{{ parcelgrid_method }}"
+                                        {% if selected_method == parcelgrid_method %}
+                                            checked
+                                        {% endif %}
+                                    >
 
-                <p>
-                    Delivery fee:
-                    KSh {{ delivery_fee|floatformat:2 }}
-                </p>
+                                    <span class="delivery-option-content">
+                                        <strong>ParcelGrid delivery</strong>
+                                        <span>
+                                            Collect your parcel from a selected
+                                            ParcelGrid destination.
+                                        </span>
+                                    </span>
+                                </label>
 
-                <h3>
-                    Estimated total:
-                    KSh {{ estimated_total|floatformat:2 }}
-                </h3>
+                                <label class="checkout-delivery-option">
+                                    <input
+                                        type="radio"
+                                        name="delivery_method"
+                                        value="{{ collection_method }}"
+                                        {% if selected_method == collection_method %}
+                                            checked
+                                        {% endif %}
+                                    >
 
-                <form method="post">
-                    {% csrf_token %}
+                                    <span class="delivery-option-content">
+                                        <strong>Neat Designs shop collection</strong>
+                                        <span>
+                                            Collect your order directly from our shop.
+                                        </span>
+                                        <span class="delivery-free">Free</span>
+                                    </span>
+                                </label>
 
-                    <input
-                        type="hidden"
-                        name="action"
-                        value="place_order"
-                    >
+                            </div>
+                        </div>
 
-                    <input
-                        type="hidden"
-                        name="address_id"
-                        value="{{ selected_address.pk }}"
-                    >
+                        <div class="checkout-card">
+                            <div class="checkout-card-heading">
+                                <span class="checkout-step">04</span>
+                                <div>
+                                    <h2>ParcelGrid Destination</h2>
+                                    <p>
+                                        Select the station where you want to
+                                        collect your parcel.
+                                    </p>
+                                </div>
+                            </div>
 
-                    <input
-                        type="hidden"
-                        name="delivery_method"
-                        value="{{ selected_method }}"
-                    >
+                            <div class="checkout-field">
+                                <label for="destination_id">
+                                    Available destinations
+                                </label>
 
-                    {% if selected_destination %}
+                                <select
+                                    name="destination_id"
+                                    id="destination_id"
+                                >
+                                    <option value="">
+                                        Choose a ParcelGrid destination
+                                    </option>
+
+                                    {% for destination in destinations %}
+                                        <option
+                                            value="{{ destination.pk }}"
+                                            {% if destination == selected_destination %}
+                                                selected
+                                            {% endif %}
+                                        >
+                                            {{ destination.destination_name }} -
+                                            {{ destination.town }},
+                                            {{ destination.county }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            {% if not destinations %}
+                                <p class="checkout-item-error">
+                                    No ParcelGrid destinations are currently
+                                    configured. Please contact us for assistance.
+                                </p>
+                            {% endif %}
+                        </div>
+
                         <input
                             type="hidden"
-                            name="destination_id"
-                            value="{{ selected_destination.pk }}"
+                            name="action"
+                            value="estimate"
                         >
-                    {% endif %}
 
-                    <button type="submit">
-                        Place order
-                    </button>
-                </form>
+                        <button type="submit" class="checkout-primary-button">
+                            Update delivery estimate
+                        </button>
+                    </form>
+
+                </div>
+
+                <aside class="checkout-sidebar">
+
+                    <div class="checkout-summary-card">
+                        <h2>Order Summary</h2>
+
+                        <div class="checkout-summary-row">
+                            <span>Subtotal</span>
+                            <strong>
+                                KSh {{ subtotal|floatformat:2 }}
+                            </strong>
+                        </div>
+
+                        {% if estimated_total != None %}
+                            <div class="checkout-summary-row">
+                                <span>Delivery fee</span>
+                                <strong>
+                                    KSh {{ delivery_fee|floatformat:2 }}
+                                </strong>
+                            </div>
+
+                            <div class="checkout-summary-total">
+                                <span>Estimated total</span>
+                                <strong>
+                                    KSh {{ estimated_total|floatformat:2 }}
+                                </strong>
+                            </div>
+
+                            <form method="post">
+                                {% csrf_token %}
+
+                                <input
+                                    type="hidden"
+                                    name="action"
+                                    value="place_order"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="address_id"
+                                    value="{{ selected_address.pk }}"
+                                >
+
+                                <input
+                                    type="hidden"
+                                    name="delivery_method"
+                                    value="{{ selected_method }}"
+                                >
+
+                                {% if selected_destination %}
+                                    <input
+                                        type="hidden"
+                                        name="destination_id"
+                                        value="{{ selected_destination.pk }}"
+                                    >
+                                {% endif %}
+
+                                <button
+                                    type="submit"
+                                    class="checkout-primary-button"
+                                >
+                                    Place order
+                                </button>
+                            </form>
+
+                            <p class="checkout-summary-note">
+                                Your order will be created with payment
+                                pending. Payment will be handled separately.
+                            </p>
+
+                        {% else %}
+                            <p class="checkout-summary-note">
+                                Select your recipient and delivery method,
+                                then update your estimate to see the
+                                delivery fee and final total.
+                            </p>
+                        {% endif %}
+
+                        <a
+                            href="{% url 'cart:detail' %}"
+                            class="checkout-back-link"
+                        >
+                            Return to shopping bag
+                        </a>
+                    </div>
+
+                </aside>
+
             </div>
+
         {% endif %}
 
-        <a href="{% url 'cart:detail' %}">
-            Return to shopping bag
-        </a>
     </div>
 </section>
 {% endblock %}

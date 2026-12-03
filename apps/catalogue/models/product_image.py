@@ -21,6 +21,13 @@ def product_image_upload_path(instance, filename):
         f"{uuid.uuid4().hex}{extension}"
     )
 
+def product_image_derivative_upload_path(instance, filename):
+    """Generate a unique storage path for image derivatives."""
+    return (
+        f"products/{instance.product_id}/derivatives/"
+        f"{instance.pk}/{filename}"
+    )
+
 
 class ProductImage(models.Model):
     """Store images belonging to a product or one of its variants."""
@@ -47,6 +54,20 @@ class ProductImage(models.Model):
 
     image = models.ImageField(
         upload_to=product_image_upload_path,
+    )
+
+    display_image = models.ImageField(
+        upload_to=product_image_derivative_upload_path,
+        blank=True,
+        editable=False,
+        max_length=500,  # Allow for long paths in derivative storage.
+    )
+
+    thumbnail_image = models.ImageField(
+        upload_to=product_image_derivative_upload_path,
+        blank=True,
+        editable=False,
+        max_length=500,  # Allow for long paths in derivative storage.
     )
 
     alt_text = models.CharField(

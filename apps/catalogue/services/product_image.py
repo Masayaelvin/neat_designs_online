@@ -1,8 +1,10 @@
-
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.catalogue.models import Product, ProductImage, ProductVariant
+from apps.catalogue.services.image_processing import (
+    generate_image_derivatives,
+)
 
 
 MAX_PRODUCT_IMAGES = 5
@@ -19,27 +21,27 @@ def create_product_image(
     display_order: int = 0,
 ) -> ProductImage:
     """
-    Create a product image while enforcing the product image limit.
+    Create a product image and generate optimized derivatives.
 
-    The product row is locked to serialize uploads for the same product
-    and prevent concurrent requests from exceeding the image limit.
+    The original upload is retained. Display and thumbnail versions
+    are generated during upload and stored separately.
     """
     if not product.pk:
         raise ValidationError(
             "Save the product before uploading images."
         )
 
+    # Validate and process the uploaded file before locking the product.
+    derivatives = generate_image_derivatives(image)
+
     # Lock the product to prevent concurrent uploads exceeding the limit.
     product = Product.objects.select_for_update().get(pk=product.pk)
 
-    # Confirm that the selected variant belongs to this product.
-    if variant is not None:
-        if variant.product_id != product.pk:
-            raise ValidationError(
-                "The selected variant does not belong to this product."
-            )
+    if variant is not None and variant.product_id != product.pk:
+        raise ValidationError(
+            "The selected variant does not belong to this product."
+        )
 
-    # Count all product images, including variant-specific images.
     image_count = ProductImage.objects.filter(
         product=product
     ).count()
@@ -50,7 +52,6 @@ def create_product_image(
             f"{MAX_PRODUCT_IMAGES} images."
         )
 
-    # The first image automatically becomes the primary image.
     has_primary_image = ProductImage.objects.filter(
         product=product,
         is_primary=True,
@@ -59,8 +60,6 @@ def create_product_image(
     if not has_primary_image:
         is_primary = True
 
-    # If this image is primary, remove the primary designation
-    # from any existing image belonging to this product.
     if is_primary:
         ProductImage.objects.filter(
             product=product,
@@ -76,9 +75,159 @@ def create_product_image(
         display_order=display_order,
     )
 
-    # Run model and field validation before saving.
     product_image.full_clean()
     product_image.save(force_insert=True)
+
+    # Save both derivatives using the configured Django storage backend.
+    product_image.display_image.save(
+        f"{product_image.pk}_display.webp",
+        derivatives["display_image"],
+        save=False,
+    )
+
+    product_image.thumbnail_image.save(
+        f"{product_image.pk}_thumbnail.webp",
+        derivatives["thumbnail_image"],
+        save=False,
+    )
+
+    product_image.save(
+        update_fields=[
+            "display_image",
+            "thumbnail_image",
+        ]
+    )
+
+    return product_image
+
+
+@transaction.atomic
+def update_product_image(
+    *,
+    product_image: ProductImage,
+    image=None,
+    variant: ProductVariant | None = None,
+    alt_text: str = "",
+    is_primary: bool = False,
+    display_order: int = 0,
+) -> ProductImage:
+    """
+    Update product image metadata and optionally replace its original.
+
+    When the original image changes, regenerate both optimized
+    derivatives and remove superseded files after the transaction commits.
+    """
+    if not product_image.pk:
+        raise ValidationError(
+            "Save the product image before updating it."
+        )
+
+    # Lock the product to serialize image updates.
+    product = Product.objects.select_for_update().get(
+        pk=product_image.product_id
+    )
+
+    product_image = ProductImage.objects.select_for_update().get(
+        pk=product_image.pk,
+        product=product,
+    )
+
+    if variant is not None and variant.product_id != product.pk:
+        raise ValidationError(
+            "The selected variant does not belong to this product."
+        )
+
+    old_files = []
+
+    for image_field in (
+        product_image.image,
+        product_image.display_image,
+        product_image.thumbnail_image,
+    ):
+        if image_field.name:
+            old_files.append(
+                (image_field.storage, image_field.name)
+            )
+
+    new_files = []
+
+    try:
+        if image is not None:
+            derivatives = generate_image_derivatives(image)
+
+            # Store the replacement original and both derivatives.
+            product_image.image.save(
+                image.name,
+                image,
+                save=False,
+            )
+            new_files.append(
+                (
+                    product_image.image.storage,
+                    product_image.image.name,
+                )
+            )
+
+            product_image.display_image.save(
+                f"{product_image.pk}_display.webp",
+                derivatives["display_image"],
+                save=False,
+            )
+            new_files.append(
+                (
+                    product_image.display_image.storage,
+                    product_image.display_image.name,
+                )
+            )
+
+            product_image.thumbnail_image.save(
+                f"{product_image.pk}_thumbnail.webp",
+                derivatives["thumbnail_image"],
+                save=False,
+            )
+            new_files.append(
+                (
+                    product_image.thumbnail_image.storage,
+                    product_image.thumbnail_image.name,
+                )
+            )
+
+        product_image.variant = variant
+        product_image.alt_text = alt_text
+        product_image.is_primary = is_primary
+        product_image.display_order = display_order
+
+        product_image.full_clean()
+        product_image.save()
+
+    except Exception:
+        # Clean up newly stored files if the update fails.
+        for storage, file_name in new_files:
+            storage.delete(file_name)
+
+        raise
+
+    if is_primary:
+        ProductImage.objects.filter(
+            product=product,
+            is_primary=True,
+        ).exclude(
+            pk=product_image.pk,
+        ).update(is_primary=False)
+
+    # Remove superseded files only after a successful commit.
+    new_file_names = {
+        file_name
+        for _, file_name in new_files
+    }
+
+    for storage, file_name in old_files:
+        if file_name not in new_file_names:
+            transaction.on_commit(
+                lambda storage=storage, file_name=file_name: (
+                    storage.delete(file_name)
+                )
+            )
 
     return product_image
 
@@ -168,8 +317,17 @@ def delete_product_image(*, product_image: ProductImage) -> None:
     was_primary = image.is_primary
 
     # Capture storage information before deleting the database record.
-    image_name = image.image.name
-    image_storage = image.image.storage
+    image_files = []
+
+    for image_field in (
+        image.image,
+        image.display_image,
+        image.thumbnail_image,
+    ):
+        if image_field.name:
+            image_files.append(
+                (image_field.storage, image_field.name)
+            )
 
     # Delete the image record.
     image.delete()
@@ -187,7 +345,10 @@ def delete_product_image(*, product_image: ProductImage) -> None:
             next_image.save(update_fields=["is_primary"])
 
     # Delete the physical file only after the transaction commits.
-    if image_name:
+    # Delete all physical image files only after the transaction commits.
+    for storage, file_name in image_files:
         transaction.on_commit(
-            lambda: image_storage.delete(image_name)
+            lambda storage=storage, file_name=file_name: (
+                storage.delete(file_name)
+            )
         )

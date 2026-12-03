@@ -1,19 +1,15 @@
-
 from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, render
-from django.http import Http404
-from django.db.models import Prefetch
+
 from apps.catalogue.models import (
+    Category,
     Product,
     ProductImage,
     ProductOptionAssignment,
     ProductVariant,
     VariantOptionValue,
 )
-
-from apps.catalogue.models import Category, Product, ProductImage
-
 
 def get_product_queryset():
     """

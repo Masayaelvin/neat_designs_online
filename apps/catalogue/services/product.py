@@ -68,13 +68,22 @@ def delete_product(*, product: Product) -> None:
 
     images = ProductImage.objects.filter(
         product=product
-    ).only("image")
+    ).only(
+        "image",
+        "display_image",
+        "thumbnail_image",
+    )
 
     for image in images:
-        if image.image.name:
-            image_files.append(
-                (image.image.storage, image.image.name)
-            )
+        for image_field in (
+            image.image,
+            image.display_image,
+            image.thumbnail_image,
+        ):
+            if image_field.name:
+                image_files.append(
+                    (image_field.storage, image_field.name)
+                )
 
     # Delete the product and its related database records.
     product.delete()

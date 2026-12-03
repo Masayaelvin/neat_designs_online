@@ -1,11 +1,11 @@
-
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Prefetch
 
 from apps.cart.models import Cart, CartItem
-from apps.catalogue.models import ProductVariant
+from apps.catalogue.models import ProductImage, ProductVariant
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.delivery.models import CourierDestination
@@ -53,11 +53,23 @@ def create_order_from_cart(
     # Lock all variants in a consistent order before checking stock.
     variant_ids = [item.variant_id for item in cart_items]
 
-    variants = ProductVariant.objects.select_for_update().select_related(
-        "product",
-    ).filter(
-        pk__in=variant_ids,
-    ).order_by("pk")
+    variants = (
+        ProductVariant.objects.select_for_update()
+        .select_related("product")
+        .prefetch_related(
+            Prefetch(
+                "product__images",
+                queryset=ProductImage.objects.order_by(
+                    "-is_primary",
+                    "display_order",
+                    "uploaded_at",
+                ),
+                to_attr="order_images",
+            )
+        )
+        .filter(pk__in=variant_ids)
+        .order_by("pk")
+    )
 
     variants_by_id = {
         variant.pk: variant
@@ -104,12 +116,54 @@ def create_order_from_cart(
             for assignment in option_values
         }
 
+        product_images = variant.product.order_images
+
+        variant_image = next(
+            (
+                image
+                for image in product_images
+                if image.variant_id == variant.pk
+            ),
+            None,
+        )
+
+        product_images_only = [
+            image
+            for image in product_images
+            if image.variant_id is None
+        ]
+
+        primary_product_image = next(
+            (
+                image
+                for image in product_images_only
+                if image.is_primary
+            ),
+            None,
+        )
+
+        selected_image = (
+            variant_image
+            or primary_product_image
+            or (
+                product_images_only[0]
+                if product_images_only
+                else None
+            )
+            or (product_images[0] if product_images else None)
+        )
+        
         order_lines.append({
             "cart_item": cart_item,
             "variant": variant,
             "unit_price": unit_price,
             "line_total": line_total,
             "selected_options": selected_options,
+            "product_image": (
+                selected_image.image.name
+                if selected_image
+                else ""
+            ),
         })
 
         subtotal += line_total
@@ -219,6 +273,7 @@ def create_order_from_cart(
                 product_brand=variant.product.brand,
                 sku=variant.sku,
                 selected_options=line["selected_options"],
+                product_image=line["product_image"],
                 quantity=cart_item.quantity,
                 unit_price=line["unit_price"],
                 line_total=line["line_total"],
