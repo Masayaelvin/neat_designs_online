@@ -4,6 +4,7 @@ import uuid
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
+from apps.catalogue.admin import ProductVariantAdminForm
 from apps.catalogue.models import (
     Category,
     Product,
@@ -379,3 +380,16 @@ class ProductVariantServiceTests(TestCase):
             variant.effective_price,
             variant.price_override,
         )
+
+
+class ProductVariantAdminFormTests(TestCase):
+    """Tests for product variant admin form behavior."""
+
+    def test_new_uuid_variant_keeps_product_selector_enabled(self):
+        instance = ProductVariant()
+        self.assertIsNotNone(instance.pk)
+        self.assertTrue(instance._state.adding)
+
+        form = ProductVariantAdminForm(instance=instance)
+
+        self.assertFalse(form.fields["product"].disabled)

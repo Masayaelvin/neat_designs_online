@@ -359,7 +359,7 @@ class ProductVariantAdminForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         # Existing variant combinations cannot be changed.
-        if self.instance and self.instance.pk:
+        if self.instance and not self.instance._state.adding:
             self.fields["option_values"].initial = (
                 self.instance.option_values.values_list(
                     "option_value_id",
@@ -374,7 +374,7 @@ class ProductVariantAdminForm(forms.ModelForm):
         cleaned_data = super().clean()
 
         # Existing variants retain their original combinations.
-        if self.instance and self.instance.pk:
+        if self.instance and not self.instance._state.adding:
             return cleaned_data
 
         product = cleaned_data.get("product")
