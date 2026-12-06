@@ -13,4 +13,5 @@ class PaymentStatus(models.TextChoices):
     SUCCESSFUL = "successful", "Successful"
     FAILED = "failed", "Failed"
     CANCELLED = "cancelled", "Cancelled"
+    EXPIRED = "expired", "Expired"
     REFUNDED = "refunded", "Refunded"

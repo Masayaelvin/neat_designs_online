@@ -1,20 +1,32 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.cart.models import Cart, CartItem
 from apps.catalogue.models import Product, ProductVariant
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.orders.choices import OrderStatus
-from apps.orders.models import Order, OrderItem
 from apps.orders.services import create_order_from_cart
+from apps.orders.services.expiration import (
+    expire_order,
+    expire_pending_orders,
+)
+from unittest.mock import patch
+from django.urls import reverse
+from apps.orders.services.paystack import verify_and_process_payment
+from apps.orders.providers.paystack import PaystackError
+from apps.orders.services.inventory import get_available_stock
+from apps.orders.models import Order, OrderItem, Payment
+from apps.orders.payment_choices import PaymentMethod, PaymentStatus
+from apps.orders.services.payment import initiate_payment
 
 
 User = get_user_model()
-
 
 class CreateOrderFromCartTests(TestCase):
     """Tests for creating orders from authenticated customer carts."""
@@ -117,12 +129,25 @@ class CreateOrderFromCartTests(TestCase):
         self.assertEqual(order_item.sku, "ND-BAG-001")
         self.assertEqual(order_item.quantity, 2)
 
-    def test_deducts_stock_after_order_creation(self):
-        self.create_shop_collection_order()
+    def test_reserves_stock_without_deducting_it(self):
+        order = self.create_shop_collection_order()
 
         self.variant.refresh_from_db()
 
-        self.assertEqual(self.variant.stock_quantity, 8)
+        self.assertEqual(self.variant.stock_quantity, 10)
+
+        reservation_expires_at = order.reservation_expires_at
+        self.assertIsNotNone(reservation_expires_at)
+        assert reservation_expires_at is not None
+        self.assertGreater(
+            reservation_expires_at,
+            timezone.now(),
+        )
+
+        self.assertEqual(
+            get_available_stock(self.variant),
+            8,
+        )
 
     def test_clears_cart_after_order_creation(self):
         self.create_shop_collection_order()
@@ -186,3 +211,598 @@ class CreateOrderFromCartTests(TestCase):
             self.create_shop_collection_order()
 
         self.assertEqual(Order.objects.count(), 0)
+
+    def test_active_reservation_prevents_overselling(self):
+        self.create_shop_collection_order()
+
+        CartItem.objects.create(
+            cart=self.cart,
+            variant=self.variant,
+            quantity=9,
+            unit_price=Decimal("1500.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            self.create_shop_collection_order()
+
+        self.assertEqual(Order.objects.count(), 1)
+
+
+    def test_expired_reservation_releases_available_stock(self):
+        order = self.create_shop_collection_order()
+
+        order.reservation_expires_at = (
+            timezone.now() - timedelta(minutes=1)
+        )
+        order.save(update_fields=["reservation_expires_at"])
+
+        self.variant.refresh_from_db()
+
+        self.assertEqual(
+            get_available_stock(self.variant),
+            10,
+        )
+
+
+    def test_expires_order_after_reservation_deadline(self):
+        order = self.create_shop_collection_order()
+
+        expired_at = timezone.now() - timedelta(minutes=1)
+        order.reservation_expires_at = expired_at
+        order.save(update_fields=["reservation_expires_at"])
+
+        result = expire_order(order.pk)
+
+        self.assertTrue(result)
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, OrderStatus.EXPIRED)
+
+        self.assertEqual(
+            get_available_stock(self.variant),
+            10,
+        )
+
+    def test_does_not_expire_order_before_deadline(self):
+        order = self.create_shop_collection_order()
+
+        result = expire_order(order.pk)
+
+        self.assertFalse(result)
+
+        order.refresh_from_db()
+        self.assertEqual(
+            order.status,
+            OrderStatus.PENDING_PAYMENT,
+        )
+
+        self.assertEqual(
+            get_available_stock(self.variant),
+            8,
+        )
+
+    def test_does_not_expire_paid_order(self):
+        order = self.create_shop_collection_order()
+
+        order.status = OrderStatus.PAID
+        order.reservation_expires_at = (
+            timezone.now() - timedelta(minutes=1)
+        )
+        order.save(
+            update_fields=[
+                "status",
+                "reservation_expires_at",
+            ]
+        )
+
+        result = expire_order(order.pk)
+
+        self.assertFalse(result)
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, OrderStatus.PAID)
+
+    def test_expires_pending_orders_in_batch(self):
+        order = self.create_shop_collection_order()
+
+        order.reservation_expires_at = (
+            timezone.now() - timedelta(minutes=1)
+        )
+        order.save(update_fields=["reservation_expires_at"])
+
+        expired_count = expire_pending_orders()
+
+        self.assertEqual(expired_count, 1)
+
+        order.refresh_from_db()
+        self.assertEqual(order.status, OrderStatus.EXPIRED)
+
+        self.assertEqual(
+            get_available_stock(self.variant),
+            10,
+        )
+    
+
+    
+    def test_initiates_payment_successfully(self):
+        order = self.create_shop_collection_order()
+
+        original_reservation_expiry = order.reservation_expires_at
+
+        payment = initiate_payment(
+            order_id=order.pk,
+            user=self.user,
+            method=PaymentMethod.MPESA,
+        )
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+
+        self.assertEqual(payment.order, order)
+        self.assertEqual(payment.method, PaymentMethod.MPESA)
+        self.assertEqual(payment.status, PaymentStatus.PENDING)
+        self.assertEqual(payment.amount, order.total)
+        self.assertEqual(payment.currency, order.currency)
+
+        # Payment and stock reservation must share the same deadline.
+        self.assertIsNotNone(payment.expires_at)
+        self.assertEqual(
+            payment.expires_at,
+            order.reservation_expires_at,
+        )
+
+        # Payment initiation should extend the original reservation.
+        self.assertGreater(
+            order.reservation_expires_at,
+            original_reservation_expiry,
+        )
+
+        # The payment window should be approximately ten minutes.
+        expected_expiry = payment.created_at + timedelta(minutes=10)
+        self.assertLessEqual(
+            abs((payment.expires_at - expected_expiry).total_seconds()),
+            2,
+        )
+
+        self.assertEqual(
+            Payment.objects.filter(order=order).count(),
+            1,
+        )
+
+    def test_rejects_duplicate_active_payment_attempt(self):
+        order = self.create_shop_collection_order()
+
+        initiate_payment(
+            order_id=order.pk,
+            user=self.user,
+            method=PaymentMethod.MPESA,
+        )
+
+        with self.assertRaises(ValidationError):
+            initiate_payment(
+                order_id=order.pk,
+                user=self.user,
+                method=PaymentMethod.CARD,
+            )
+
+        self.assertEqual(Payment.objects.filter(order=order).count(), 1)
+
+    def test_rejects_payment_for_expired_order(self):
+        order = self.create_shop_collection_order()
+
+        order.reservation_expires_at = (
+            timezone.now() - timedelta(minutes=1)
+        )
+        order.save(update_fields=["reservation_expires_at"])
+
+        with self.assertRaises(ValidationError):
+            initiate_payment(
+                order_id=order.pk,
+                user=self.user,
+                method=PaymentMethod.MPESA,
+            )
+
+        order.refresh_from_db()
+
+        self.assertEqual(order.status, OrderStatus.EXPIRED)
+        self.assertFalse(
+            Payment.objects.filter(order=order).exists()
+        )
+
+    def test_rejects_payment_from_another_customer(self):
+        order = self.create_shop_collection_order()
+
+        another_user = User.objects.create_user(
+            email="another@example.com",
+            password="TestPassword123!",
+        )
+
+        with self.assertRaises(ValidationError):
+            initiate_payment(
+                order_id=order.pk,
+                user=another_user,
+                method=PaymentMethod.MPESA,
+            )
+
+        self.assertFalse(
+            Payment.objects.filter(order=order).exists()
+        )
+
+    def test_rejects_invalid_payment_method(self):
+        order = self.create_shop_collection_order()
+
+        with self.assertRaises(ValidationError):
+            initiate_payment(
+                order_id=order.pk,
+                user=self.user,
+                method="bitcoin",
+            )
+
+        self.assertFalse(
+            Payment.objects.filter(order=order).exists()
+        )
+
+
+    def test_expires_payment_and_order_after_payment_deadline(self):
+        order = self.create_shop_collection_order()
+
+        payment = initiate_payment(
+            order_id=order.pk,
+            user=self.user,
+            method=PaymentMethod.MPESA,
+        )
+
+        expired_at = timezone.now() - timedelta(minutes=1)
+
+        payment.expires_at = expired_at
+        payment.save(update_fields=["expires_at"])
+
+        order.reservation_expires_at = expired_at
+        order.save(update_fields=["reservation_expires_at"])
+
+        result = expire_order(order.pk, now=timezone.now())
+
+        self.assertTrue(result)
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+
+        self.assertEqual(order.status, OrderStatus.EXPIRED)
+        self.assertEqual(payment.status, PaymentStatus.EXPIRED)
+
+        self.assertEqual(
+            get_available_stock(self.variant),
+            10,
+        )
+
+
+    def test_does_not_expire_order_while_payment_is_still_active(self):
+        order = self.create_shop_collection_order()
+
+        payment = initiate_payment(
+            order_id=order.pk,
+            user=self.user,
+            method=PaymentMethod.MPESA,
+        )
+
+        future_expiry = timezone.now() + timedelta(minutes=5)
+
+        # Simulate an inconsistent order deadline.
+        order.reservation_expires_at = (
+            timezone.now() - timedelta(minutes=1)
+        )
+        order.save(update_fields=["reservation_expires_at"])
+
+        payment.expires_at = future_expiry
+        payment.save(update_fields=["expires_at"])
+
+        result = expire_order(order.pk)
+
+        self.assertFalse(result)
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+
+        self.assertEqual(
+            order.status,
+            OrderStatus.PENDING_PAYMENT,
+        )
+        self.assertEqual(
+            payment.status,
+            PaymentStatus.PENDING,
+        )
+        self.assertEqual(
+            order.reservation_expires_at,
+            future_expiry,
+        )
+
+
+    def create_card_payment(self):
+        order = self.create_shop_collection_order()
+
+        payment = initiate_payment(
+            order_id=order.pk,
+            user=self.user,
+            method=PaymentMethod.CARD,
+        )
+
+        return order, payment
+
+    def get_successful_paystack_response(self, payment):
+        return {
+            "id": 123456789,
+            "reference": payment.provider_reference,
+            "status": "success",
+            "amount": int(payment.amount * 100),
+            "currency": payment.currency,
+        }
+
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_successful_payment_deducts_stock(self, mock_verify):
+        order, payment = self.create_card_payment()
+
+        mock_verify.return_value = (
+            self.get_successful_paystack_response(payment)
+        )
+
+        result = verify_and_process_payment(
+            reference=payment.provider_reference,
+        )
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.variant.refresh_from_db()
+
+        self.assertEqual(result.pk, payment.pk)
+        self.assertEqual(payment.status, PaymentStatus.SUCCESSFUL)
+        self.assertEqual(order.status, OrderStatus.PAID)
+        self.assertEqual(self.variant.stock_quantity, 8)
+        self.assertIsNone(order.reservation_expires_at)
+        self.assertEqual(payment.provider_transaction_id, "123456789")
+
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_duplicate_callback_does_not_deduct_stock_twice(
+        self,
+        mock_verify,
+    ):
+        order, payment = self.create_card_payment()
+
+        mock_verify.return_value = (
+            self.get_successful_paystack_response(payment)
+        )
+
+        verify_and_process_payment(
+            reference=payment.provider_reference,
+        )
+
+        verify_and_process_payment(
+            reference=payment.provider_reference,
+        )
+
+        self.variant.refresh_from_db()
+
+        self.assertEqual(self.variant.stock_quantity, 8)
+        self.assertEqual(
+            Payment.objects.filter(
+                order=order,
+                status=PaymentStatus.SUCCESSFUL,
+            ).count(),
+            1,
+        )
+
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_rejects_payment_with_wrong_amount(self, mock_verify):
+        order, payment = self.create_card_payment()
+
+        response = self.get_successful_paystack_response(payment)
+        response["amount"] += 100
+        mock_verify.return_value = response
+
+        with self.assertRaises(ValidationError):
+            verify_and_process_payment(
+                reference=payment.provider_reference,
+            )
+
+        self.variant.refresh_from_db()
+        order.refresh_from_db()
+        payment.refresh_from_db()
+
+        self.assertEqual(self.variant.stock_quantity, 10)
+        self.assertEqual(order.status, OrderStatus.PENDING_PAYMENT)
+        self.assertEqual(payment.status, PaymentStatus.PENDING)
+
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_rejects_payment_with_wrong_currency(self, mock_verify):
+        order, payment = self.create_card_payment()
+
+        response = self.get_successful_paystack_response(payment)
+        response["currency"] = "USD"
+        mock_verify.return_value = response
+
+        with self.assertRaises(ValidationError):
+            verify_and_process_payment(
+                reference=payment.provider_reference,
+            )
+
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock_quantity, 10)
+
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_rejects_payment_with_wrong_reference(self, mock_verify):
+        order, payment = self.create_card_payment()
+
+        response = self.get_successful_paystack_response(payment)
+        response["reference"] = "ND-WRONG-REFERENCE"
+        mock_verify.return_value = response
+
+        with self.assertRaises(ValidationError):
+            verify_and_process_payment(
+                reference=payment.provider_reference,
+            )
+
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock_quantity, 10)
+
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_failed_paystack_verification_does_not_deduct_stock(
+        self,
+        mock_verify,
+    ):
+        order, payment = self.create_card_payment()
+
+        mock_verify.side_effect = PaystackError(
+            "Could not verify the transaction with Paystack."
+        )
+
+        with self.assertRaises(PaystackError):
+            verify_and_process_payment(
+                reference=payment.provider_reference,
+            )
+
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock_quantity, 10)
+
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_late_successful_payment_requires_review(self, mock_verify):
+        order, payment = self.create_card_payment()
+
+        order.reservation_expires_at = (
+            timezone.now() - timedelta(minutes=1)
+        )
+        order.save(update_fields=["reservation_expires_at"])
+
+        mock_verify.return_value = (
+            self.get_successful_paystack_response(payment)
+        )
+
+        verify_and_process_payment(
+            reference=payment.provider_reference,
+        )
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.variant.refresh_from_db()
+
+        self.assertEqual(payment.status, PaymentStatus.SUCCESSFUL)
+        self.assertEqual(order.status, OrderStatus.PAYMENT_REVIEW)
+        self.assertEqual(self.variant.stock_quantity, 10)
+
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_insufficient_stock_requires_payment_review(self, mock_verify):
+        order, payment = self.create_card_payment()
+
+        self.variant.stock_quantity = 1
+        self.variant.save(update_fields=["stock_quantity"])
+
+        mock_verify.return_value = (
+            self.get_successful_paystack_response(payment)
+        )
+
+        verify_and_process_payment(
+            reference=payment.provider_reference,
+        )
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.variant.refresh_from_db()
+
+        self.assertEqual(payment.status, PaymentStatus.SUCCESSFUL)
+        self.assertEqual(order.status, OrderStatus.PAYMENT_REVIEW)
+        self.assertEqual(self.variant.stock_quantity, 1)
+
+    @patch("apps.orders.views.start_card_payment")
+    def test_customer_can_start_card_payment(
+        self,
+        mock_start_payment,
+    ):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        checkout_url = "https://checkout.paystack.com/test-session"
+
+        mock_start_payment.return_value = {
+            "payment": None,
+            "authorization_url": checkout_url,
+        }
+
+        response = self.client.post(
+            reverse(
+                "orders:start_card_payment",
+                kwargs={"order_id": order.pk},
+            )
+        )
+
+        self.assertRedirects(
+            response,
+            checkout_url,
+            fetch_redirect_response=False,
+        )
+
+        mock_start_payment.assert_called_once()
+
+    def test_customer_cannot_start_another_customers_payment(self):
+        order = self.create_shop_collection_order()
+
+        other_user = get_user_model().objects.create_user(
+            email="other@example.com",
+            password="test-password",
+        )
+
+        order.customer = other_user
+        order.save(update_fields=["customer"])
+
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "orders:start_card_payment",
+                kwargs={"order_id": order.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    @patch("apps.orders.views.verify_and_process_payment")
+    def test_paystack_callback_verifies_payment_reference(
+        self,
+        mock_verify,
+    ):
+        order, payment = self.create_card_payment()
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("orders:paystack_callback"),
+            {"reference": payment.provider_reference},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "orders:confirmation",
+                kwargs={"order_id": order.pk},
+            ),
+        )
+
+        mock_verify.assert_called_once_with(
+            reference=payment.provider_reference,
+        )
+
+    def test_customer_cannot_access_another_customers_payment_callback(self):
+        order, payment = self.create_card_payment()
+
+        other_user = get_user_model().objects.create_user(
+            email="other@example.com",
+            password="test-password",
+        )
+
+        order.customer = other_user
+        order.save(update_fields=["customer"])
+
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("orders:paystack_callback"),
+            {"reference": payment.provider_reference},
+        )
+
+        self.assertEqual(response.status_code, 404)

@@ -12,4 +12,14 @@ urlpatterns = [
         views.order_confirmation,
         name="confirmation",
     ),
+    path(
+        "payment/<uuid:order_id>/card/",
+        views.start_card_payment_view,
+        name="start_card_payment",
+    ),
+    path(
+        "payment/paystack/callback/",
+        views.paystack_callback,
+        name="paystack_callback",
+    ),
 ]

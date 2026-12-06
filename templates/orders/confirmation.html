@@ -121,12 +121,49 @@
         </div>
 
         <div class="checkout-section">
-            <p>
-                Payment is not yet completed. We'll take you
-                through payment in the next step.
-            </p>
-        </div>
+            {% if order.status == "pending_payment" %}
+                <h2>Complete your payment</h2>
 
+                <p>
+                    You are about to make a secure payment for your order.
+                    Choose your preferred payment method on the Paystack checkout page.
+                </p>
+
+                <form
+                    method="post"
+                    action="{% url 'orders:start_card_payment' order.id %}"
+                >
+                    {% csrf_token %}
+
+                    <button type="submit" class="btn btn-primary">
+                        Pay KSh {{ order.total|floatformat:2 }} by Card
+                    </button>
+                </form>
+
+            {% elif order.status == "paid" %}
+                <h2>Payment successful</h2>
+                <p>Your payment has been confirmed. Thank you for shopping with us!</p>
+
+            {% elif order.status == "payment_review" %}
+                <h2>Payment under review</h2>
+                <p>
+                    We received confirmation of your payment, but your order
+                    requires manual review. Please contact Neat Designs.
+                </p>
+
+            {% elif order.status == "expired" %}
+                <h2>Order expired</h2>
+                <p>
+                    The reservation for this order has expired.
+                    Please return to the shop and place a new order.
+                </p>
+
+            {% else %}
+                <p>
+                    Your order status is {{ order.get_status_display }}.
+                </p>
+            {% endif %}
+        </div>
         <a href="{% url 'storefront:home' %}">
             Continue shopping
         </a>

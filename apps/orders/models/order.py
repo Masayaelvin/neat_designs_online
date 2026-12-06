@@ -12,12 +12,11 @@ from apps.orders.choices import OrderStatus
 
 class Order(models.Model):
     """
-        Create an order from an authenticated customer's database cart.
+        An order containing customer, delivery, pricing, and reservation
+        snapshots.
 
-        Revalidate cart items, stock, prices, address, and delivery details
-        before creating the order. Stock is deducted and cart items are
-        deleted within the same database transaction. Both changes roll
-        back if order creation fails.
+        Stock is reserved when the order is created but deducted only after
+        successful payment confirmation.
     """
 
     id = models.UUIDField(
@@ -104,6 +103,12 @@ class Order(models.Model):
         max_length=30,
         choices=OrderStatus.choices,
         default=OrderStatus.PENDING_PAYMENT,
+    )
+
+    reservation_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
     )
 
     created_at = models.DateTimeField(auto_now_add=True)

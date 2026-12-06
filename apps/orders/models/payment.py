@@ -37,6 +37,11 @@ class Payment(models.Model):
         validators=[MinValueValidator(0)],
     )
     currency = models.CharField(max_length=3, default="KES")
+    expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+    )
 
     # References returned by the payment provider.
     provider_reference = models.CharField(

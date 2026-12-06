@@ -18,8 +18,16 @@ from apps.delivery.services.delivery import (
 import logging
 
 from apps.orders.services.email import send_order_confirmation_email
-from apps.orders.models import Order
+from apps.orders.models import Order, Payment
 from apps.orders.services import create_order_from_cart
+from django.views.decorators.http import require_POST
+
+from apps.orders.choices import OrderStatus
+from apps.orders.providers.paystack import PaystackError
+from apps.orders.services.paystack import (
+    start_card_payment,
+    verify_and_process_payment,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -307,4 +315,108 @@ def order_confirmation(request, order_id):
         request,
         "orders/confirmation.html",
         {"order": order},
+    )
+
+@login_required
+@require_POST
+def start_card_payment_view(request, order_id):
+    """Start a hosted Paystack card payment for the customer's order."""
+
+    order = get_object_or_404(
+        Order,
+        pk=order_id,
+        customer=request.user,
+    )
+
+    try:
+        result = start_card_payment(
+            order_id=order.pk,
+            user=request.user,
+            request=request,
+        )
+
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect(
+            "orders:confirmation",
+            order_id=order.pk,
+        )
+
+    except PaystackError:
+        logger.exception(
+            "Could not initialize Paystack payment for order %s",
+            order.order_number,
+        )
+        messages.error(
+            request,
+            "We could not start your card checkout. "
+            "Please contact us before attempting another payment.",
+        )
+        return redirect(
+            "orders:confirmation",
+            order_id=order.pk,
+        )
+
+    return redirect(result["authorization_url"])
+
+
+@login_required
+def paystack_callback(request):
+    """Verify a Paystack payment after the customer returns."""
+
+    reference = request.GET.get("reference")
+
+    if not reference:
+        messages.warning(
+            request,
+            "We could not find a payment reference.",
+        )
+        return redirect("storefront:home")
+
+    payment = get_object_or_404(
+        Payment.objects.select_related("order"),
+        provider_reference=reference,
+        order__customer=request.user,
+    )
+
+    try:
+        verify_and_process_payment(reference=reference)
+
+    except (PaystackError, ValidationError):
+        logger.exception(
+            "Could not verify Paystack payment %s",
+            reference,
+        )
+        messages.warning(
+            request,
+            "We could not confirm your payment yet. "
+            "Please contact us if you have been charged.",
+        )
+
+    else:
+        payment.refresh_from_db()
+        payment.order.refresh_from_db()
+
+        if payment.order.status == OrderStatus.PAID:
+            messages.success(
+                request,
+                "Your payment was successful. Thank you!",
+            )
+
+        elif payment.order.status == OrderStatus.PAYMENT_REVIEW:
+            messages.warning(
+                request,
+                "Your payment was received, but your order "
+                "needs a manual review. Please contact us.",
+            )
+
+        else:
+            messages.info(
+                request,
+                "Your payment has not yet been confirmed.",
+            )
+
+    return redirect(
+        "orders:confirmation",
+        order_id=payment.order_id,
     )

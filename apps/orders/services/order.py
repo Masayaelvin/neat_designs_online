@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Prefetch
+from datetime import timedelta
 
 from apps.cart.models import Cart, CartItem
 from apps.catalogue.models import ProductImage, ProductVariant
@@ -13,6 +14,9 @@ from apps.delivery.services.delivery import (
     get_destination_delivery_fee,
     get_shop_collection_fee,
 )
+from datetime import timedelta
+from django.utils import timezone
+from apps.orders.services.inventory import get_available_stock
 from apps.orders.choices import OrderStatus
 from apps.orders.models import Order, OrderItem
 
@@ -26,11 +30,12 @@ def create_order_from_cart(
     destination_id=None,
 ):
     """
-    Create an order from an authenticated customer's database cart.
+        Create an order from an authenticated customer's database cart.
 
-    Revalidate cart items, stock, prices, address, and delivery details
-    before creating the order. Stock is deducted when the order is
-    created and the cart is cleared only after the transaction commits.
+        Revalidate cart items, available stock, prices, address, and delivery
+        details before creating the order. Reserve stock for ten minutes
+        without deducting physical inventory. Clear the cart only after the
+        transaction commits.
     """
 
     # Lock the cart to prevent concurrent checkout submissions.
@@ -79,6 +84,7 @@ def create_order_from_cart(
     # Revalidate every cart item and calculate current prices.
     order_lines = []
     subtotal = Decimal("0.00")
+    reservation_created_at = timezone.now()
 
     for cart_item in cart_items:
         variant = variants_by_id.get(cart_item.variant_id)
@@ -96,10 +102,15 @@ def create_order_from_cart(
                 f"{variant.product.name} is no longer available."
             )
 
-        if variant.stock_quantity < cart_item.quantity:
+        available_stock = get_available_stock(
+            variant,
+            now=reservation_created_at,
+        )
+
+        if available_stock < cart_item.quantity:
             raise ValidationError(
                 f"{variant.product.name}: only "
-                f"{variant.stock_quantity} unit(s) are available."
+                f"{available_stock} unit(s) are available."
             )
 
         unit_price = variant.effective_price
@@ -255,6 +266,9 @@ def create_order_from_cart(
         subtotal=subtotal,
         total=subtotal + delivery_fee,
         status=OrderStatus.PENDING_PAYMENT,
+        reservation_expires_at=(
+            reservation_created_at + timedelta(minutes=10)
+        ),
     )
 
     # Save historical product details and reserve stock.
@@ -280,8 +294,6 @@ def create_order_from_cart(
             )
         )
 
-        variant.stock_quantity -= cart_item.quantity
-        variant.save(update_fields=["stock_quantity", "updated_at"])
 
     OrderItem.objects.bulk_create(order_items)
 
