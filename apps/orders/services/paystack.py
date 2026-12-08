@@ -96,8 +96,12 @@ def verify_and_process_payment(*, reference):
     _validate_verified_transaction(payment, verified_data)
 
     with transaction.atomic():
-        payment = Payment.objects.select_for_update().get(pk=payment.pk)
-        order = Order.objects.select_for_update().get(pk=payment.order_id)
+        order = Order.objects.select_for_update().get(
+            pk=payment.order_id
+        )
+        payment = Payment.objects.select_for_update().get(
+            pk=payment.pk
+        )
 
         if payment.status == PaymentStatus.SUCCESSFUL:
             return payment

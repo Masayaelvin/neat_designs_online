@@ -2,7 +2,14 @@
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase, override_settings
+import hashlib
+import hmac
+
+from django.conf import settings
+
+from apps.orders.providers.paystack import verify_webhook_signature
+
+from django.test import SimpleTestCase, override_settings, TestCase
 
 from apps.orders.providers.paystack import (
     PaystackError,
@@ -16,6 +23,8 @@ from apps.orders.providers.paystack import (
     initialize_transaction,
     verify_transaction,
 )
+
+
 
 
 @override_settings(
@@ -237,3 +246,40 @@ class PaystackVerificationTests(SimpleTestCase):
 
         mock_get.assert_not_called()
 
+class PaystackWebhookSignatureTests(TestCase):
+
+    def test_valid_webhook_signature_is_accepted(self):
+        payload = b'{"event":"charge.success"}'
+
+        expected_signature = hmac.new(
+            settings.PAYSTACK_SECRET_KEY.encode("utf-8"),
+            payload,
+            hashlib.sha512,
+        ).hexdigest()
+
+        self.assertTrue(
+            verify_webhook_signature(
+                payload=payload,
+                signature=expected_signature,
+            )
+        )
+
+    def test_invalid_webhook_signature_is_rejected(self):
+        payload = b'{"event":"charge.success"}'
+
+        self.assertFalse(
+            verify_webhook_signature(
+                payload=payload,
+                signature="invalid-signature",
+            )
+        )
+
+    def test_missing_webhook_signature_is_rejected(self):
+        payload = b'{"event":"charge.success"}'
+
+        self.assertFalse(
+            verify_webhook_signature(
+                payload=payload,
+                signature="",
+            )
+        )

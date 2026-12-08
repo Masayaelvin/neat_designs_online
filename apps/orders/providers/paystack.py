@@ -3,6 +3,8 @@ from urllib.parse import quote
 
 import requests
 from django.conf import settings
+import hashlib
+import hmac
 
 
 class PaystackError(Exception):
@@ -32,6 +34,29 @@ def _authorization_headers():
         raise PaystackError("Paystack secret key is not configured.")
 
     return {"Authorization": f"Bearer {secret_key}"}
+
+
+def verify_webhook_signature(*, payload, signature):
+    """
+    Verify a Paystack webhook signature using HMAC SHA512.
+
+    The payload must be the original raw request body.
+    """
+    secret_key = settings.PAYSTACK_SECRET_KEY
+
+    if not secret_key or not signature:
+        return False
+
+    expected_signature = hmac.new(
+        secret_key.encode("utf-8"),
+        payload,
+        hashlib.sha512,
+    ).hexdigest()
+
+    return hmac.compare_digest(
+        expected_signature,
+        signature,
+    )
 
 
 def _request_data(response, failure_message):

@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.cart.models import Cart, CartItem
@@ -24,7 +24,9 @@ from apps.orders.services.inventory import get_available_stock
 from apps.orders.models import Order, OrderItem, Payment
 from apps.orders.payment_choices import PaymentMethod, PaymentStatus
 from apps.orders.services.payment import initiate_payment
-
+import hashlib
+import hmac
+import json
 
 User = get_user_model()
 
@@ -806,3 +808,225 @@ class CreateOrderFromCartTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    
+    def make_webhook_signature(self, payload):
+        secret = "sk_test_webhook_secret"
+
+        return hmac.new(
+            secret.encode("utf-8"),
+            payload,
+            hashlib.sha512,
+        ).hexdigest()
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
+    @patch("apps.orders.views.verify_and_process_payment")
+    def test_valid_charge_success_webhook_processes_payment(
+        self,
+        mock_process,
+    ):
+        order, payment = self.create_card_payment()
+
+        payload = json.dumps({
+            "event": "charge.success",
+            "data": {
+                "reference": payment.provider_reference,
+            },
+        }).encode("utf-8")
+
+        response = self.client.post(
+            reverse("orders:paystack_webhook"),
+            data=payload,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE=self.make_webhook_signature(payload),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        mock_process.assert_called_once_with(
+            reference=payment.provider_reference,
+        )
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
+    @patch("apps.orders.views.verify_and_process_payment")
+    def test_webhook_rejects_invalid_signature(
+        self,
+        mock_process,
+    ):
+        payload = json.dumps({
+            "event": "charge.success",
+            "data": {"reference": "ND-UNKNOWN"},
+        }).encode("utf-8")
+
+        response = self.client.post(
+            reverse("orders:paystack_webhook"),
+            data=payload,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE="invalid-signature",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        mock_process.assert_not_called()
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
+    @patch("apps.orders.views.verify_and_process_payment")
+    def test_webhook_rejects_missing_signature(
+        self,
+        mock_process,
+    ):
+        payload = json.dumps({
+            "event": "charge.success",
+            "data": {"reference": "ND-UNKNOWN"},
+        }).encode("utf-8")
+
+        response = self.client.post(
+            reverse("orders:paystack_webhook"),
+            data=payload,
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        mock_process.assert_not_called()
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
+    @patch("apps.orders.views.verify_and_process_payment")
+    def test_webhook_ignores_irrelevant_events(
+        self,
+        mock_process,
+    ):
+        payload = json.dumps({
+            "event": "transfer.success",
+            "data": {},
+        }).encode("utf-8")
+
+        response = self.client.post(
+            reverse("orders:paystack_webhook"),
+            data=payload,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE=self.make_webhook_signature(payload),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        mock_process.assert_not_called()
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
+    @patch("apps.orders.views.verify_and_process_payment")
+    def test_webhook_acknowledges_unknown_payment_reference(
+        self,
+        mock_process,
+    ):
+        payload = json.dumps({
+            "event": "charge.success",
+            "data": {"reference": "ND-UNKNOWN"},
+        }).encode("utf-8")
+
+        response = self.client.post(
+            reverse("orders:paystack_webhook"),
+            data=payload,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE=self.make_webhook_signature(payload),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        mock_process.assert_not_called()
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
+    @patch("apps.orders.views.verify_and_process_payment")
+    def test_webhook_returns_500_when_paystack_verification_fails(
+        self,
+        mock_process,
+    ):
+        order, payment = self.create_card_payment()
+
+        mock_process.side_effect = PaystackError(
+            "Could not verify the transaction with Paystack."
+        )
+
+        payload = json.dumps({
+            "event": "charge.success",
+            "data": {"reference": payment.provider_reference},
+        }).encode("utf-8")
+
+        response = self.client.post(
+            reverse("orders:paystack_webhook"),
+            data=payload,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE=self.make_webhook_signature(payload),
+        )
+
+        self.assertEqual(response.status_code, 500)
+        mock_process.assert_called_once_with(
+            reference=payment.provider_reference,
+        )
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
+    @patch("apps.orders.views.verify_and_process_payment")
+    def test_webhook_rejects_malformed_json(self, mock_process):
+        payload = b'{"event": "charge.success", invalid}'
+
+        response = self.client.post(
+            reverse("orders:paystack_webhook"),
+            data=payload,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE=self.make_webhook_signature(payload),
+        )
+
+        self.assertEqual(response.status_code, 400)
+        mock_process.assert_not_called()
+
+
+    @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
+    @patch("apps.orders.services.paystack.verify_transaction")
+    def test_callback_then_webhook_does_not_deduct_stock_twice(
+        self,
+        mock_verify,
+    ):
+        order, payment = self.create_card_payment()
+
+        mock_verify.return_value = (
+            self.get_successful_paystack_response(payment)
+        )
+
+        self.client.force_login(self.user)
+
+        # First notification: customer returns from Paystack.
+        callback_response = self.client.get(
+            reverse("orders:paystack_callback"),
+            {"reference": payment.provider_reference},
+        )
+
+        self.assertRedirects(
+            callback_response,
+            reverse(
+                "orders:confirmation",
+                kwargs={"order_id": order.pk},
+            ),
+        )
+
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock_quantity, 8)
+
+        # Second notification: Paystack sends its webhook.
+        payload = json.dumps({
+            "event": "charge.success",
+            "data": {
+                "reference": payment.provider_reference,
+            },
+        }).encode("utf-8")
+
+        webhook_response = self.client.post(
+            reverse("orders:paystack_webhook"),
+            data=payload,
+            content_type="application/json",
+            HTTP_X_PAYSTACK_SIGNATURE=self.make_webhook_signature(payload),
+        )
+
+        self.assertEqual(webhook_response.status_code, 200)
+
+        # Stock must only have been deducted once.
+        self.variant.refresh_from_db()
+        order.refresh_from_db()
+        payment.refresh_from_db()
+
+        self.assertEqual(self.variant.stock_quantity, 8)
+        self.assertEqual(order.status, OrderStatus.PAID)
+        self.assertEqual(payment.status, PaymentStatus.SUCCESSFUL)

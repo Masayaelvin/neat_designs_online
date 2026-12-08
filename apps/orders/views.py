@@ -5,6 +5,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
+import json
+from django.http import HttpResponse
+from django.views.decorators.csrf import csrf_exempt
 
 from apps.cart.models import Cart
 from apps.catalogue.models import ProductImage, VariantOptionValue
@@ -23,7 +26,10 @@ from apps.orders.services import create_order_from_cart
 from django.views.decorators.http import require_POST
 
 from apps.orders.choices import OrderStatus
-from apps.orders.providers.paystack import PaystackError
+from apps.orders.providers.paystack import (
+    PaystackError,
+    verify_webhook_signature,
+)
 from apps.orders.services.paystack import (
     start_card_payment,
     verify_and_process_payment,
@@ -420,3 +426,71 @@ def paystack_callback(request):
         "orders:confirmation",
         order_id=payment.order_id,
     )
+
+@csrf_exempt
+@require_POST
+def paystack_webhook(request):
+    """
+    Receive and process Paystack webhook notifications.
+
+    Paystack's signature is validated before the event is trusted.
+    Payment processing is delegated to the shared verification service.
+    """
+    signature = request.headers.get("x-paystack-signature", "")
+
+    if not verify_webhook_signature(
+        payload=request.body,
+        signature=signature,
+    ):
+        logger.warning("Rejected Paystack webhook with invalid signature.")
+        return HttpResponse(status=400)
+
+    try:
+        event = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        logger.warning("Rejected Paystack webhook with invalid JSON.")
+        return HttpResponse(status=400)
+
+    if not isinstance(event, dict):
+        return HttpResponse(status=400)
+
+    if event.get("event") != "charge.success":
+        return HttpResponse(status=200)
+
+    data = event.get("data")
+
+    if not isinstance(data, dict):
+        return HttpResponse(status=400)
+
+    reference = data.get("reference")
+
+    if not isinstance(reference, str) or not reference.strip():
+        return HttpResponse(status=400)
+
+    if not Payment.objects.filter(
+        provider_reference=reference
+    ).exists():
+        logger.warning(
+            "Received Paystack webhook for unknown reference %s",
+            reference,
+        )
+        return HttpResponse(status=200)
+
+    try:
+        verify_and_process_payment(reference=reference)
+
+    except PaystackError:
+        logger.exception(
+            "Paystack verification failed while processing webhook %s",
+            reference,
+        )
+        return HttpResponse(status=500)
+
+    except ValidationError:
+        logger.exception(
+            "Paystack webhook transaction failed validation for %s",
+            reference,
+        )
+        return HttpResponse(status=200)
+
+    return HttpResponse(status=200)
