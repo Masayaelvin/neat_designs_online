@@ -87,11 +87,10 @@
 
             <a
                 href="{% url 'customers:orders' %}"
-                class="account-nav-link {% if request.resolver_match.url_name == 'orders' %}active{% endif %}"
+                class="account-nav-link {% if request.resolver_match.url_name == 'orders' or request.resolver_match.url_name == 'order_detail' %}active{% endif %}"
             >
                 <span class="nav-icon">▤</span>
                 <span>My orders</span>
-                <span class="nav-coming-soon">Soon</span>
             </a>
 
             <span class="account-nav-label secondary-label">PREFERENCES</span>

@@ -39,9 +39,13 @@ urlpatterns = [
     path("account/personal-details/", views.profile, name="profile"),
     path(
         "account/orders/",
-        views.account_placeholder,
-        {"page_title": "My orders"},
+        views.order_history,
         name="orders",
+    ),
+    path(
+        "account/orders/<uuid:order_id>/",
+        views.order_detail,
+        name="order_detail",
     ),
     path(
         "account/security/",
@@ -63,4 +67,5 @@ urlpatterns = [
         views.revoke_other_sessions,
         name="revoke_other_sessions",
     ),
+    
 ]

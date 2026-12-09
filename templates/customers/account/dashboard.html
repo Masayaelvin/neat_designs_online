@@ -41,14 +41,14 @@
             <span class="overview-card-arrow">→</span>
         </a>
 
-        <div class="account-overview-card disabled-card">
+        <a href="{% url 'customers:orders' %}" class="account-overview-card">
             <div class="overview-card-icon">▤</div>
             <div>
                 <h3>My orders</h3>
-                <p>Your purchases and order tracking will appear here.</p>
+                <p>View your purchases and track your orders.</p>
             </div>
-            <span class="overview-card-status">COMING SOON</span>
-        </div>
+            <span class="overview-card-arrow">→</span>
+        </a>
 
         <a href="{% url 'customers:security' %}" class="account-overview-card">
             <div class="overview-card-icon">♧</div>

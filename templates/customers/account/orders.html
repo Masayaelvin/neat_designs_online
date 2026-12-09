@@ -1,0 +1,86 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}My Orders | Neat Designs{% endblock %}
+
+{% block account_content %}
+
+<div class="account-page-heading">
+    <div>
+        <span class="account-eyebrow">YOUR ACCOUNT</span>
+        <h1>My orders</h1>
+        <p>View your purchases and keep track of your orders.</p>
+    </div>
+</div>
+
+<section class="account-section">
+
+    {% if orders %}
+        <div class="account-section-heading">
+            <h2>Order history</h2>
+            <p>{{ orders|length }} order{{ orders|length|pluralize }}</p>
+        </div>
+
+        <div class="account-information-card">
+            {% for order in orders %}
+                <div class="account-information-row">
+                    <div>
+                        <strong>{{ order.order_number }}</strong>
+                        <p>{{ order.created_at|date:"d M Y, H:i" }}</p>
+                        <p>{{ order.get_status_display }}</p>
+                        
+                        {% for item in order.items.all %}
+                            <p>{{ item.product_name }} × {{ item.quantity }}</p>
+                        {% endfor %}
+
+                        {% if order.latest_payment %}
+                            <small>
+                                Payment:
+                                {{ order.latest_payment.get_status_display }}
+                            </small>
+                        {% else %}
+                            <small>Payment: Not initiated</small>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        <strong>
+                            KSh {{ order.total|floatformat:2 }}
+                        </strong>
+
+                        <p>
+                            {{ order.items.count }}
+                            item{{ order.items.count|pluralize }}
+                        </p>
+
+                        <a
+                            href="{% url 'customers:order_detail' order.id %}"
+                            class="account-text-link"
+                        >
+                            View order →
+                        </a>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+    {% else %}
+        <div class="account-empty-state">
+            <div class="empty-state-icon">▤</div>
+            <h3>You haven't placed any orders yet</h3>
+            <p>
+                Your purchases will appear here once you place an order.
+            </p>
+
+            <a
+                href="{% url 'storefront:home' %}"
+                class="account-primary-button"
+            >
+                Start shopping
+            </a>
+        </div>
+    {% endif %}
+
+</section>
+
+{% endblock %}

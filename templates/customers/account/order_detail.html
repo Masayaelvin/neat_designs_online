@@ -1,0 +1,167 @@
+
+{% extends "customers/account/base.html" %}
+
+{% block title %}Order {{ order.order_number }} | Neat Designs{% endblock %}
+
+{% block account_content %}
+
+<div class="account-page-heading">
+    <div>
+        <span class="account-eyebrow">YOUR ACCOUNT</span>
+        <h1>Order details</h1>
+        <p>{{ order.order_number }}</p>
+    </div>
+</div>
+
+<section class="account-section">
+
+    <div class="account-section-heading">
+        <h2>Order information</h2>
+        <p>Placed {{ order.created_at|date:"d M Y, H:i" }}</p>
+    </div>
+
+    <div class="account-information-card">
+        <div class="account-information-row">
+            <span>Order number</span>
+            <strong>{{ order.order_number }}</strong>
+        </div>
+
+        <div class="account-information-row">
+            <span>Order status</span>
+            <strong>{{ order.get_status_display }}</strong>
+        </div>
+
+        <div class="account-information-row">
+            <span>Payment status</span>
+            <strong>
+                {% if latest_payment %}
+                    {{ latest_payment.get_status_display }}
+                {% else %}
+                    Not initiated
+                {% endif %}
+            </strong>
+        </div>
+
+        {% if latest_payment %}
+            <div class="account-information-row">
+                <span>Payment method</span>
+                <strong>{{ latest_payment.get_method_display }}</strong>
+            </div>
+        {% endif %}
+
+        <div class="account-information-row">
+            <span>Delivery method</span>
+            <strong>{{ order.get_delivery_method_display }}</strong>
+        </div>
+    </div>
+
+</section>
+
+<section class="account-section">
+    <div class="account-section-heading">
+        <h2>Purchased items</h2>
+    </div>
+
+    <div class="account-information-card">
+        {% for item in order.items.all %}
+            <div class="account-information-row">
+                <div>
+                    <strong>{{ item.product_name }}</strong>
+
+                    {% if item.product_brand %}
+                        <p>{{ item.product_brand }}</p>
+                    {% endif %}
+
+                    <p>SKU: {{ item.sku }}</p>
+
+                    {% if item.selected_options %}
+                        {% for option, value in item.selected_options.items %}
+                            <p>{{ option }}: {{ value }}</p>
+                        {% endfor %}
+                    {% endif %}
+
+                    <p>Quantity: {{ item.quantity }}</p>
+                </div>
+
+                <strong>
+                    KSh {{ item.line_total|floatformat:2 }}
+                </strong>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="account-section">
+    <div class="account-section-heading">
+        <h2>Delivery information</h2>
+    </div>
+
+    <div class="account-information-card">
+        <div class="account-information-row">
+            <span>Recipient</span>
+            <strong>{{ order.recipient_name }}</strong>
+        </div>
+
+        <div class="account-information-row">
+            <span>Phone</span>
+            <strong>{{ order.recipient_phone }}</strong>
+        </div>
+
+        <div class="account-information-row">
+            <span>Address</span>
+            <strong>
+                {{ order.delivery_estate }},
+                {{ order.delivery_town }},
+                {{ order.delivery_county }}
+            </strong>
+        </div>
+
+        {% if order.delivery_method == "parcelgrid" %}
+            <div class="account-information-row">
+                <span>Courier</span>
+                <strong>{{ order.courier_name }}</strong>
+            </div>
+
+            <div class="account-information-row">
+                <span>Destination</span>
+                <strong>
+                    {{ order.destination_name }}
+                    {{ order.destination_address }}
+                </strong>
+            </div>
+        {% elif order.delivery_method == "shop_collection" %}
+            <p>You will collect your order from the Neat Designs shop.</p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="account-section">
+    <div class="account-section-heading">
+        <h2>Order summary</h2>
+    </div>
+
+    <div class="account-information-card">
+        <div class="account-information-row">
+            <span>Subtotal</span>
+            <strong>KSh {{ order.subtotal|floatformat:2 }}</strong>
+        </div>
+
+        <div class="account-information-row">
+            <span>Delivery</span>
+            <strong>KSh {{ order.delivery_fee|floatformat:2 }}</strong>
+        </div>
+
+        <div class="account-information-row">
+            <strong>Total</strong>
+            <strong>KSh {{ order.total|floatformat:2 }}</strong>
+        </div>
+    </div>
+</section>
+
+<div class="account-form-actions">
+    <a href="{% url 'customers:orders' %}" class="account-text-link">
+        ← Back to my orders
+    </a>
+</div>
+
+{% endblock %}

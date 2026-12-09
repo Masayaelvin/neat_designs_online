@@ -7,6 +7,8 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.sessions.models import Session
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from django.db.models import Prefetch
+from apps.orders.models import Order, Payment
 
 from apps.accounts.models import UserSession
 
@@ -320,6 +322,67 @@ def revoke_other_sessions(request):
     )
 
     return redirect("customers:active_sessions")
+
+@login_required
+def order_history(request):
+    """Display orders belonging to the authenticated customer."""
+
+    orders = Order.objects.filter(
+        customer=request.user,
+    ).prefetch_related(
+        "items",
+        Prefetch(
+            "payments",
+            queryset=Payment.objects.order_by("-created_at"),
+            to_attr="account_payments",
+        ),
+    ).order_by("-created_at")
+
+    for order in orders:
+        order.latest_payment = (
+            order.account_payments[0]
+            if order.account_payments
+            else None
+        )
+
+    return render(
+        request,
+        "customers/account/orders.html",
+        {"orders": orders},
+    )
+
+
+@login_required
+def order_detail(request, order_id):
+    """Display an individual order belonging to the current customer."""
+
+    order = get_object_or_404(
+        Order.objects.prefetch_related(
+            "items",
+            Prefetch(
+                "payments",
+                queryset=Payment.objects.order_by("-created_at"),
+                to_attr="account_payments",
+            ),
+        ),
+        pk=order_id,
+        customer=request.user,
+    )
+
+    order.latest_payment = (
+        order.account_payments[0]
+        if order.account_payments
+        else None
+    )
+
+    return render(
+        request,
+        "customers/account/order_detail.html",
+        {
+            "order": order,
+            "latest_payment": order.latest_payment,
+        },
+    )
 
 # placeholder view for future account pages
 @login_required
