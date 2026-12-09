@@ -1,4 +1,11 @@
 from django.contrib import admin
+from django.contrib import messages
+from django.core.exceptions import ValidationError
+
+from apps.orders.choices import OrderStatus
+from apps.orders.services.fulfilment_service import (
+    transition_order_status,
+)
 
 from apps.orders.models import Order, OrderItem, Payment
 
@@ -38,6 +45,70 @@ class PaymentInline(admin.TabularInline):
     )
 
 
+def _advance_selected_orders(modeladmin, request, queryset, target_status):
+    successful = 0
+    failed = 0
+
+    for order in queryset:
+        try:
+            transition_order_status(
+                order.pk,
+                target_status=target_status,
+            )
+            successful += 1
+        except ValidationError as exc:
+            failed += 1
+            modeladmin.message_user(
+                request,
+                f"{order.order_number}: {'; '.join(exc.messages)}",
+                level=messages.ERROR,
+            )
+
+    if successful:
+        modeladmin.message_user(
+            request,
+            f"{successful} order(s) successfully updated.",
+            level=messages.SUCCESS,
+        )
+
+    if failed:
+        modeladmin.message_user(
+            request,
+            f"{failed} order(s) could not be advanced.",
+            level=messages.WARNING,
+        )
+
+
+@admin.action(description="Move eligible orders to Processing")
+def mark_orders_processing(modeladmin, request, queryset):
+    _advance_selected_orders(
+        modeladmin,
+        request,
+        queryset,
+        OrderStatus.PROCESSING,
+    )
+
+
+@admin.action(description="Mark eligible orders as Dispatched")
+def mark_orders_dispatched(modeladmin, request, queryset):
+    _advance_selected_orders(
+        modeladmin,
+        request,
+        queryset,
+        OrderStatus.DISPATCHED,
+    )
+
+
+@admin.action(description="Mark eligible orders as Delivered")
+def mark_orders_delivered(modeladmin, request, queryset):
+    _advance_selected_orders(
+        modeladmin,
+        request,
+        queryset,
+        OrderStatus.DELIVERED,
+    )
+
+
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
     list_display = (
@@ -70,7 +141,19 @@ class OrderAdmin(admin.ModelAdmin):
         "destination_name",
     )
 
+    actions = (
+        mark_orders_processing,
+        mark_orders_dispatched,
+        mark_orders_delivered,
+    )
+
     readonly_fields = (
+        "order_number",
+        "customer",
+        "customer_name",
+        "customer_email",
+        "customer_phone",
+        "status",
         "order_number",
         "customer",
         "customer_name",
@@ -191,6 +274,16 @@ class OrderItemAdmin(admin.ModelAdmin):
     )
 
     readonly_fields = (
+        "order",
+        "product",
+        "variant",
+        "product_name",
+        "product_brand",
+        "sku",
+        "selected_options",
+        "quantity",
+        "unit_price",
+        "line_total",
         "created_at",
     )
 
@@ -219,6 +312,15 @@ class PaymentAdmin(admin.ModelAdmin):
     )
 
     readonly_fields = (
+        "order",
+        "method",
+        "amount",
+        "currency",
+        "status",
+        "expires_at",
+        "provider_reference",
+        "provider_transaction_id",
+        "failure_reason",
         "created_at",
         "updated_at",
     )
