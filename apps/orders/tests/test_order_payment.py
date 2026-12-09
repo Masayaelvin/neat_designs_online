@@ -12,18 +12,18 @@ from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.orders.choices import OrderStatus
 from apps.orders.services import create_order_from_cart
-from apps.orders.services.expiration import (
+from apps.orders.services.expiration_service import (
     expire_order,
     expire_pending_orders,
 )
 from unittest.mock import patch
 from django.urls import reverse
-from apps.orders.services.paystack import verify_and_process_payment
-from apps.orders.providers.paystack import PaystackError
-from apps.orders.services.inventory import get_available_stock
+from apps.orders.services.paystack_service import verify_and_process_payment
+from apps.orders.providers.paystack_provider import PaystackError
+from apps.orders.services.inventory_service import get_available_stock
 from apps.orders.models import Order, OrderItem, Payment
 from apps.orders.payment_choices import PaymentMethod, PaymentStatus
-from apps.orders.services.payment import initiate_payment
+from apps.orders.services.payment_service import initiate_payment
 import hashlib
 import hmac
 import json
@@ -539,7 +539,7 @@ class CreateOrderFromCartTests(TestCase):
             "currency": payment.currency,
         }
 
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_successful_payment_deducts_stock(self, mock_verify):
         order, payment = self.create_card_payment()
 
@@ -562,7 +562,7 @@ class CreateOrderFromCartTests(TestCase):
         self.assertIsNone(order.reservation_expires_at)
         self.assertEqual(payment.provider_transaction_id, "123456789")
 
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_duplicate_callback_does_not_deduct_stock_twice(
         self,
         mock_verify,
@@ -592,7 +592,7 @@ class CreateOrderFromCartTests(TestCase):
             1,
         )
 
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_rejects_payment_with_wrong_amount(self, mock_verify):
         order, payment = self.create_card_payment()
 
@@ -613,7 +613,7 @@ class CreateOrderFromCartTests(TestCase):
         self.assertEqual(order.status, OrderStatus.PENDING_PAYMENT)
         self.assertEqual(payment.status, PaymentStatus.PENDING)
 
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_rejects_payment_with_wrong_currency(self, mock_verify):
         order, payment = self.create_card_payment()
 
@@ -629,7 +629,7 @@ class CreateOrderFromCartTests(TestCase):
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 10)
 
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_rejects_payment_with_wrong_reference(self, mock_verify):
         order, payment = self.create_card_payment()
 
@@ -645,7 +645,7 @@ class CreateOrderFromCartTests(TestCase):
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 10)
 
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_failed_paystack_verification_does_not_deduct_stock(
         self,
         mock_verify,
@@ -664,7 +664,7 @@ class CreateOrderFromCartTests(TestCase):
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 10)
 
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_late_successful_payment_requires_review(self, mock_verify):
         order, payment = self.create_card_payment()
 
@@ -689,7 +689,7 @@ class CreateOrderFromCartTests(TestCase):
         self.assertEqual(order.status, OrderStatus.PAYMENT_REVIEW)
         self.assertEqual(self.variant.stock_quantity, 10)
 
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_insufficient_stock_requires_payment_review(self, mock_verify):
         order, payment = self.create_card_payment()
 
@@ -975,7 +975,7 @@ class CreateOrderFromCartTests(TestCase):
 
 
     @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
-    @patch("apps.orders.services.paystack.verify_transaction")
+    @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_callback_then_webhook_does_not_deduct_stock_twice(
         self,
         mock_verify,

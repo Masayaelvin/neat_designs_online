@@ -9,12 +9,12 @@ from apps.catalogue.models import ProductVariant
 from apps.orders.choices import OrderStatus
 from apps.orders.models import Order, OrderItem, Payment
 from apps.orders.payment_choices import PaymentMethod, PaymentStatus
-from apps.orders.providers.paystack import (
+from apps.orders.providers.paystack_provider import (
     PaystackError,
     initialize_transaction,
     verify_transaction,
 )
-from apps.orders.services.payment import initiate_payment
+from apps.orders.services.payment_service import initiate_payment
 
 
 logger = logging.getLogger(__name__)

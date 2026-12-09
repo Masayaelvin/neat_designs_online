@@ -1,12 +1,12 @@
-from .category import Category
-from .product import Product
-from .product_option import (
+from .category_models import Category
+from .product_models import Product
+from .product_option_models import (
     ProductOption,
     ProductOptionValue,
     ProductOptionAssignment,
 )
-from .product_variant import (
+from .product_variant_models import (
     ProductVariant,
     VariantOptionValue,
 )
-from .product_image import ProductImage
+from .product_image_models import ProductImage

@@ -1,6 +1,6 @@
 from django.db import transaction
 
-from .models import Address
+from ..models import Address
 
 
 @transaction.atomic

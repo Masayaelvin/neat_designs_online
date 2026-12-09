@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.catalogue.models import Product, ProductImage, ProductVariant
-from apps.catalogue.services.image_processing import (
+from apps.catalogue.services.image_processing_service import (
     generate_image_derivatives,
 )
 

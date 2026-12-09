@@ -4,19 +4,19 @@ from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.db import transaction
 from django.forms.models import BaseInlineFormSet
 
-from apps.catalogue.services.product import (
+from apps.catalogue.services.product_service import (
     activate_product,
     delete_product,
 )
 
-from apps.catalogue.services.product_image import (
+from apps.catalogue.services.product_image_service import (
     create_product_image,
     delete_product_image,
     set_primary_product_image,
     update_product_image,
 )
 
-from apps.catalogue.services.variant import (
+from apps.catalogue.services.variant_service import (
     create_product_variant,
     validate_variant_combination,
 )

@@ -14,23 +14,23 @@ from apps.catalogue.models import ProductImage, VariantOptionValue
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.delivery.models import CourierDestination
-from apps.delivery.services.delivery import (
+from apps.delivery.services.delivery_service import (
     get_destination_delivery_fee,
     get_shop_collection_fee,
 )
 import logging
 
-from apps.orders.services.email import send_order_confirmation_email
+from apps.orders.services.email_service import send_order_confirmation_email
 from apps.orders.models import Order, Payment
 from apps.orders.services import create_order_from_cart
 from django.views.decorators.http import require_POST
 
 from apps.orders.choices import OrderStatus
-from apps.orders.providers.paystack import (
+from apps.orders.providers.paystack_provider import (
     PaystackError,
     verify_webhook_signature,
 )
-from apps.orders.services.paystack import (
+from apps.orders.services.paystack_service import (
     start_card_payment,
     verify_and_process_payment,
 )

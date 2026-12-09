@@ -13,11 +13,11 @@ from apps.catalogue.models import (
     ProductOptionValue,
     ProductVariant,
 )
-from apps.catalogue.services.category import (
+from apps.catalogue.services.category_service import (
     assign_product_categories,
     validate_product_categories,
 )
-from apps.catalogue.services.variant import create_product_variant
+from apps.catalogue.services.variant_service import create_product_variant
 from decimal import Decimal
 
 

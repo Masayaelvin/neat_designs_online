@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 
 from apps.accounts.models import UserSession
 
-from .forms import AddressForm, PersonalDetailsForm
+from .customer_forms import AddressForm, PersonalDetailsForm
 from .models import Address, CustomerProfile
 from .services import (
     create_address,

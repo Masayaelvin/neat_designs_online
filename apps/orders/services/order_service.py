@@ -10,13 +10,13 @@ from apps.catalogue.models import ProductImage, ProductVariant
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.delivery.models import CourierDestination
-from apps.delivery.services.delivery import (
+from apps.delivery.services.delivery_service import (
     get_destination_delivery_fee,
     get_shop_collection_fee,
 )
 from datetime import timedelta
 from django.utils import timezone
-from apps.orders.services.inventory import get_available_stock
+from apps.orders.services.inventory_service import get_available_stock
 from apps.orders.choices import OrderStatus
 from apps.orders.models import Order, OrderItem
 

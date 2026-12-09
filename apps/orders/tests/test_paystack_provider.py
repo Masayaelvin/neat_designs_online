@@ -7,17 +7,17 @@ import hmac
 
 from django.conf import settings
 
-from apps.orders.providers.paystack import verify_webhook_signature
+from apps.orders.providers.paystack_provider import verify_webhook_signature
 
 from django.test import SimpleTestCase, override_settings, TestCase
 
-from apps.orders.providers.paystack import (
+from apps.orders.providers.paystack_provider import (
     PaystackError,
     _to_smallest_currency_unit,
     initialize_transaction,
 )
 
-from apps.orders.providers.paystack import (
+from apps.orders.providers.paystack_provider import (
     PaystackError,
     _to_smallest_currency_unit,
     initialize_transaction,
@@ -72,7 +72,7 @@ class PaystackProviderTests(SimpleTestCase):
                 with self.assertRaises(PaystackError):
                     _to_smallest_currency_unit(amount)
 
-    @patch("apps.orders.providers.paystack.requests.post")
+    @patch("apps.orders.providers.paystack_provider.requests.post")
     def test_initializes_transaction_successfully(self, mock_post):
         response = Mock()
         response.json.return_value = self.transaction_data
@@ -115,7 +115,7 @@ class PaystackProviderTests(SimpleTestCase):
             "Bearer sk_test_example",
         )
 
-    @patch("apps.orders.providers.paystack.requests.post")
+    @patch("apps.orders.providers.paystack_provider.requests.post")
     def test_rejects_invalid_amount_before_api_request(self, mock_post):
         request_data = {
             **self.request_data,
@@ -127,7 +127,7 @@ class PaystackProviderTests(SimpleTestCase):
 
         mock_post.assert_not_called()
 
-    @patch("apps.orders.providers.paystack.requests.post")
+    @patch("apps.orders.providers.paystack_provider.requests.post")
     def test_handles_paystack_api_error(self, mock_post):
         response = Mock()
         response.json.return_value = {
@@ -143,7 +143,7 @@ class PaystackProviderTests(SimpleTestCase):
         ):
             initialize_transaction(**self.request_data)
 
-    @patch("apps.orders.providers.paystack.requests.post")
+    @patch("apps.orders.providers.paystack_provider.requests.post")
     def test_handles_network_error(self, mock_post):
         import requests
 
@@ -177,7 +177,7 @@ class PaystackVerificationTests(SimpleTestCase):
             },
         }
 
-    @patch("apps.orders.providers.paystack.requests.get")
+    @patch("apps.orders.providers.paystack_provider.requests.get")
     def test_verifies_transaction_successfully(self, mock_get):
         response = Mock()
         response.json.return_value = self.transaction_data
@@ -208,7 +208,7 @@ class PaystackVerificationTests(SimpleTestCase):
             "Bearer sk_test_example",
         )
 
-    @patch("apps.orders.providers.paystack.requests.get")
+    @patch("apps.orders.providers.paystack_provider.requests.get")
     def test_handles_failed_verification(self, mock_get):
         response = Mock()
         response.json.return_value = {
@@ -224,7 +224,7 @@ class PaystackVerificationTests(SimpleTestCase):
         ):
             verify_transaction(reference=self.reference)
 
-    @patch("apps.orders.providers.paystack.requests.get")
+    @patch("apps.orders.providers.paystack_provider.requests.get")
     def test_handles_network_error(self, mock_get):
         import requests
 
@@ -236,7 +236,7 @@ class PaystackVerificationTests(SimpleTestCase):
         ):
             verify_transaction(reference=self.reference)
 
-    @patch("apps.orders.providers.paystack.requests.get")
+    @patch("apps.orders.providers.paystack_provider.requests.get")
     def test_rejects_missing_reference(self, mock_get):
         with self.assertRaisesMessage(
             PaystackError,

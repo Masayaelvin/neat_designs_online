@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.catalogue.models.category import Category
+from apps.catalogue.models.category_models import Category
 
 
 def validate_product_categories(

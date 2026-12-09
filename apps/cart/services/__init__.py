@@ -1,4 +1,4 @@
-from .cart import (
+from .cart_service import (
     SESSION_CART_KEY,
     add_item,
     merge_guest_cart,
