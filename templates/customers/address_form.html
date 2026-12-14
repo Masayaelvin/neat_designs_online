@@ -16,6 +16,9 @@
     <div class="account-form-card">
         <form method="post" class="account-form">
             {% csrf_token %}
+            {% if next_url %}
+                <input type="hidden" name="next" value="{{ next_url }}">
+            {% endif %}
 
             {% if form.non_field_errors %}
                 <div class="form-error">
@@ -76,7 +79,7 @@
             </div>
 
             <div class="account-form-actions">
-                <a href="{% url 'customers:address_list' %}" class="address-cancel-link">
+                <a href="{{ cancel_url }}" class="address-cancel-link">
                     Cancel
                 </a>
 

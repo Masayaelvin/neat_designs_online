@@ -8,6 +8,10 @@ from django.contrib.sessions.models import Session
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.db.models import Prefetch
+from django.db import transaction
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from allauth.account.adapter import get_adapter
 from apps.orders.models import Order, Payment
 
 from apps.accounts.models import UserSession
@@ -40,6 +44,18 @@ def address_list(request):
 @login_required
 def address_create(request):
     profile = get_object_or_404(CustomerProfile, user=request.user)
+    requested_next = (
+        request.POST.get("next")
+        if request.method == "POST"
+        else request.GET.get("next")
+    )
+    next_url = None
+    if requested_next and url_has_allowed_host_and_scheme(
+        requested_next,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = requested_next
 
     if request.method == "POST":
         form = AddressForm(request.POST)
@@ -51,6 +67,8 @@ def address_create(request):
             )
 
             messages.success(request, "Address saved successfully.")
+            if next_url:
+                return redirect(next_url)
             return redirect("customers:address_list")
 
     else:
@@ -64,7 +82,12 @@ def address_create(request):
     return render(
         request,
         "customers/address_form.html",
-        {"form": form, "title": "Add delivery address"},
+        {
+            "form": form,
+            "title": "Add delivery address",
+            "next_url": next_url,
+            "cancel_url": next_url or reverse("customers:address_list"),
+        },
     )
 
 
@@ -208,6 +231,12 @@ def security(request):
             # )
             # return redirect("customers:security")
             user = form.save()
+            transaction.on_commit(
+                lambda: get_adapter(request).send_notification_mail(
+                    "account/email/password_changed",
+                    user,
+                )
+            )
 
             current_session_key = request.session.session_key
 

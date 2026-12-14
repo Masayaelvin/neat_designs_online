@@ -1,111 +1,124 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Order confirmation</title>
-</head>
-<body style="margin: 0; padding: 24px; background: #f7f5f1; color: #222; font-family: Arial, sans-serif;">
-    <div style="max-width: 650px; margin: 0 auto; background: #fff; padding: 32px;">
-        <h1 style="margin-top: 0; color: #171717;">Neat Designs</h1>
-        <p style="color: #9b7653; letter-spacing: 1px;">
-            DESIGNING ELEGANCE. TAILORED FOR YOU.
-        </p>
+{% extends "emails/base_email.html" %}
 
-        <h2>Thank you for your order, {{ order.customer_name }}.</h2>
-        <p>We've successfully received your order. Here is your order summary.</p>
+{% block title %}Order confirmation | Neat Designs{% endblock %}
 
-        <div style="padding: 16px; background: #f7f5f1; margin: 24px 0;">
+{% block content %}
+
+<h2 style="margin-top: 0; color: #171717;">
+    Thank you for your order, {{ order.customer_name }}.
+</h2>
+
+<p>
+    We've successfully received your order. Here is your order summary.
+</p>
+
+<table
+    role="presentation"
+    width="100%"
+    cellpadding="0"
+    cellspacing="0"
+    border="0"
+    style="background-color: #f7f5f1; margin: 24px 0;"
+>
+    <tr>
+        <td style="padding: 16px;">
             <p><strong>Order number:</strong> {{ order.order_number }}</p>
             <p><strong>Order status:</strong> {{ order.get_status_display }}</p>
             <p><strong>Date:</strong> {{ order.created_at|date:"d M Y, H:i" }}</p>
-        </div>
+        </td>
+    </tr>
+</table>
 
-        <h3>Items ordered</h3>
+<h3>Items ordered</h3>
 
-        {% for email_item in email_items %}
-            {% with item=email_item.item %}
-                <div style="padding: 16px 0; border-bottom: 1px solid #eee; overflow: hidden;">
-                    {% if email_item.image_cid %}
+{% for email_item in email_items %}
+    {% with item=email_item.item %}
+        <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="border-bottom: 1px solid #eee; margin-bottom: 16px;"
+        >
+            <tr>
+                {% if email_item.image_cid %}
+                    <td width="125" valign="top" style="padding: 12px 12px 12px 0;">
                         <img
                             src="cid:{{ email_item.image_cid }}"
                             alt="{{ item.product_name }}"
                             width="110"
-                            style="float: left; width: 110px; height: auto; margin-right: 16px;"
+                            style="display: block; width: 110px; height: auto;"
                         >
+                    </td>
+                {% endif %}
+
+                <td valign="top" style="padding: 12px 0;">
+                    <strong>{{ item.product_name }}</strong>
+
+                    {% if item.product_brand %}
+                        <p style="margin: 6px 0;">{{ item.product_brand }}</p>
                     {% endif %}
 
-                    <div>
-                        <strong>{{ item.product_name }}</strong>
+                    <p style="margin: 6px 0;">SKU: {{ item.sku }}</p>
 
-                        {% if item.product_brand %}
-                            <p style="margin: 6px 0;">{{ item.product_brand }}</p>
-                        {% endif %}
+                    {% for option, value in item.selected_options.items %}
+                        <p style="margin: 4px 0;">{{ option }}: {{ value }}</p>
+                    {% endfor %}
 
-                        <p style="margin: 6px 0;">SKU: {{ item.sku }}</p>
+                    <p style="margin: 6px 0;">Quantity: {{ item.quantity }}</p>
+                    <p style="margin: 6px 0;">
+                        Unit price: KSh {{ item.unit_price|floatformat:2 }}
+                    </p>
 
-                        {% for option, value in item.selected_options.items %}
-                            <p style="margin: 4px 0;">{{ option }}: {{ value }}</p>
-                        {% endfor %}
+                    <strong>KSh {{ item.line_total|floatformat:2 }}</strong>
+                </td>
+            </tr>
+        </table>
+    {% endwith %}
+{% endfor %}
 
-                        <p style="margin: 6px 0;">
-                            Quantity: {{ item.quantity }}
-                        </p>
-                        <p style="margin: 6px 0;">
-                            Unit price: KSh {{ item.unit_price|floatformat:2 }}
-                        </p>
-                        <strong>
-                            KSh {{ item.line_total|floatformat:2 }}
-                        </strong>
-                    </div>
-                </div>
-            {% endwith %}
-        {% endfor %}
+<h3>Delivery details</h3>
 
-        <h3>Delivery details</h3>
+<p><strong>Method:</strong> {{ order.get_delivery_method_display }}</p>
+<p><strong>Recipient:</strong> {{ order.recipient_name }}</p>
+<p><strong>Phone:</strong> {{ order.recipient_phone }}</p>
 
-        <p><strong>Method:</strong> {{ order.get_delivery_method_display }}</p>
-        <p><strong>Recipient:</strong> {{ order.recipient_name }}</p>
-        <p><strong>Phone:</strong> {{ order.recipient_phone }}</p>
-        <p>
-            <strong>Address:</strong>
-            {{ order.delivery_estate }},
-            {{ order.delivery_town }},
-            {{ order.delivery_county }}
-        </p>
+<p>
+    <strong>Address:</strong>
+    {{ order.delivery_estate }},
+    {{ order.delivery_town }},
+    {{ order.delivery_county }}
+</p>
 
-        {% if order.delivery_method == "parcelgrid" %}
-            <p><strong>Courier:</strong> {{ order.courier_name }}</p>
-            <p><strong>Collection station:</strong> {{ order.destination_name }}</p>
-            <p><strong>Station address:</strong> {{ order.destination_address }}</p>
-        {% elif order.delivery_method == "shop_collection" %}
-            <p>We'll share shop collection arrangements with you.</p>
-        {% endif %}
+{% if order.delivery_method == "parcelgrid" %}
+    <p><strong>Courier:</strong> {{ order.courier_name }}</p>
+    <p><strong>Collection station:</strong> {{ order.destination_name }}</p>
+    <p><strong>Station address:</strong> {{ order.destination_address }}</p>
+{% elif order.delivery_method == "shop_collection" %}
+    <p>We'll share shop collection arrangements with you.</p>
+{% endif %}
 
-        <h3>Order total</h3>
+<h3>Order total</h3>
 
-        <p>Subtotal: KSh {{ order.subtotal|floatformat:2 }}</p>
-        <p>Delivery: KSh {{ order.delivery_fee|floatformat:2 }}</p>
+<p>Subtotal: KSh {{ order.subtotal|floatformat:2 }}</p>
+<p>Delivery: KSh {{ order.delivery_fee|floatformat:2 }}</p>
 
-        <p style="font-size: 20px; font-weight: bold; border-top: 1px solid #ddd; padding-top: 16px;">
-            Total: KSh {{ order.total|floatformat:2 }}
-        </p>
+<p style="
+    font-size: 20px;
+    font-weight: bold;
+    border-top: 1px solid #ddd;
+    padding-top: 16px;
+">
+    Total: KSh {{ order.total|floatformat:2 }}
+</p>
 
-        {% if order.status == "pending_payment" %}
-            <p>
-                Your order is awaiting payment. We will update you when
-                your payment has been confirmed.
-            </p>
-        {% endif %}
+{% if order.status == "pending_payment" %}
+    <p>
+        Your order is awaiting payment. We will update you when
+        your payment has been confirmed.
+    </p>
+{% endif %}
 
-        <p style="margin-top: 32px;">
-            Thank you for shopping with Neat Designs.
-        </p>
-
-        <p style="color: #777; font-size: 12px;">
-            Designing Elegance. Tailored for You.
-        </p>
-    </div>
-</body>
-</html>
+{% endblock %}

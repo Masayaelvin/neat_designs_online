@@ -1,0 +1,9 @@
+Hello Welcome to neat designs
+Thank you for creating an account with us
+
+Please confirm your email address by opening the link below:
+
+{{ activate_url }}
+
+We are excited to have you with us,
+Designing Elegance. Tailored for You.

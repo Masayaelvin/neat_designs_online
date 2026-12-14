@@ -4,6 +4,9 @@ from django.db import transaction
 
 from apps.orders.choices import OrderStatus
 from apps.orders.models import Order
+from apps.notifications.services.notification_service import (
+    notify_fulfilment_status,
+)
 
 
 ALLOWED_TRANSITIONS = {
@@ -43,5 +46,6 @@ def transition_order_status(order_id, *, target_status):
 
     order.status = target_status
     order.save(update_fields=["status", "updated_at"])
+    transaction.on_commit(lambda: notify_fulfilment_status(order))
 
     return order

@@ -1,0 +1,6 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Order processing | Neat Designs{% endblock %}
+{% block content %}
+<h2>Your order is being prepared</h2>
+<p>Payment for order <strong>{{ order.order_number }}</strong> has been confirmed. We are preparing your order.</p>
+{% endblock %}

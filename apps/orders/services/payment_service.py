@@ -11,6 +11,9 @@ from apps.orders.payment_choices import (
     PaymentMethod,
     PaymentStatus,
 )
+from apps.notifications.services.notification_service import (
+    notify_order_expired,
+)
 
 
 PAYMENT_WINDOW_MINUTES = 10
@@ -62,6 +65,7 @@ def initiate_payment(*, order_id, user, method):
         ):
             order.status = OrderStatus.EXPIRED
             order.save(update_fields=["status", "updated_at"])
+            transaction.on_commit(lambda: notify_order_expired(order))
             reservation_expired = True
 
         else:

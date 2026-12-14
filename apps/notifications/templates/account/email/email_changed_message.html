@@ -1,0 +1,8 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Email address changed | Neat Designs{% endblock %}
+{% block content %}
+<h2>Email address changed</h2>
+<p>The email address for your Neat Designs account was changed.</p>
+<p><strong>Previous email:</strong> {{ from_email }}</p>
+<p><strong>New email:</strong> {{ to_email }}</p>
+{% endblock %}

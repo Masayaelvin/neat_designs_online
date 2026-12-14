@@ -1,0 +1,3 @@
+Payment failed
+
+Payment for order {{ order.order_number }} failed.

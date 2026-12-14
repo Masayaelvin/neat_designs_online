@@ -1,0 +1,3 @@
+Your order is being prepared
+
+Payment for order {{ order.order_number }} has been confirmed. We are preparing your order.

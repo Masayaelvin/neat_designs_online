@@ -1,5 +1,6 @@
 
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -133,3 +134,34 @@ class OrderFulfilmentServiceTests(TestCase):
                 self.order.pk,
                 target_status=OrderStatus.PROCESSING,
             )
+
+    @patch(
+        "apps.orders.services.fulfilment_service.notify_fulfilment_status"
+    )
+    def test_notification_runs_after_processing_commit(self, mock_notify):
+        self.order.status = OrderStatus.PAID
+        self.order.save(update_fields=["status"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            updated = transition_order_status(
+                self.order.pk,
+                target_status=OrderStatus.PROCESSING,
+            )
+
+        mock_notify.assert_called_once()
+        self.assertEqual(updated.status, OrderStatus.PROCESSING)
+
+    @patch(
+        "apps.orders.services.fulfilment_service.notify_fulfilment_status"
+    )
+    def test_notification_is_not_registered_when_transition_is_invalid(
+        self,
+        mock_notify,
+    ):
+        with self.assertRaises(ValidationError):
+            transition_order_status(
+                self.order.pk,
+                target_status=OrderStatus.PROCESSING,
+            )
+
+        mock_notify.assert_not_called()

@@ -1,0 +1,6 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Order expired | Neat Designs{% endblock %}
+{% block content %}
+<h2>Order expired</h2>
+<p>Your order <strong>{{ order.order_number }}</strong> expired because its payment reservation elapsed.</p>
+{% endblock %}

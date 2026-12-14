@@ -19,6 +19,9 @@ from django.utils import timezone
 from apps.orders.services.inventory_service import get_available_stock
 from apps.orders.choices import OrderStatus
 from apps.orders.models import Order, OrderItem
+from apps.notifications.services.notification_service import (
+    notify_order_received,
+)
 
 
 @transaction.atomic
@@ -299,5 +302,6 @@ def create_order_from_cart(
 
     # The cart is cleared only if the entire transaction commits.
     CartItem.objects.filter(cart=cart).delete()
+    transaction.on_commit(lambda: notify_order_received(order))
 
     return order

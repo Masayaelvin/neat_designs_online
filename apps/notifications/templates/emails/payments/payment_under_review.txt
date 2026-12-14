@@ -1,0 +1,3 @@
+Payment under review
+
+Payment for order {{ order.order_number }} is under review.

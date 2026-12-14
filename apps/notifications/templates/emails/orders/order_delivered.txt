@@ -1,0 +1,3 @@
+Your order has been marked as delivered
+
+Order {{ order.order_number }} has been marked as delivered.

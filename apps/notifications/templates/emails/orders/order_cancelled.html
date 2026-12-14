@@ -1,0 +1,7 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Order cancelled | Neat Designs{% endblock %}
+{% block content %}
+<h2>Order cancelled</h2>
+<p>Your order <strong>{{ order.order_number }}</strong> has been cancelled.</p>
+<p>Recipient: {{ order.customer_name }}</p>
+{% endblock %}

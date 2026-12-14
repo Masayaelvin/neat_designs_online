@@ -25,19 +25,28 @@
             </div>
         {% endif %}
 
-        {% if has_unavailable_items %}
+        {% if not addresses %}
+            {% url 'orders:checkout' as checkout_url %}
+            <div class="checkout-alert checkout-alert-error">
+                <p>You need to add a saved address before checkout.</p>
+                <div class="checkout-alert-actions">
+                    <a
+                        href="{% url 'customers:address_create' %}?next={{ checkout_url|urlencode }}"
+                        class="checkout-address-button"
+                    >
+                        Add Address
+                    </a>
+                    <a href="{% url 'cart:detail' %}">
+                        Return to shopping bag
+                    </a>
+                </div>
+            </div>
+        {% elif has_unavailable_items %}
             <div class="checkout-alert checkout-alert-error">
                 <p>
                     Some items in your shopping bag are unavailable.
                     Please update your bag before proceeding.
                 </p>
-            </div>
-        {% elif not addresses %}
-            <div class="checkout-alert checkout-alert-error">
-                <p>You need to add a saved address before checkout.</p>
-                <a href="{% url 'cart:detail' %}">
-                    Return to shopping bag
-                </a>
             </div>
         {% else %}
 
@@ -375,4 +384,4 @@
 
     </div>
 </section>
-{% endblock %}
+{% endblock %}

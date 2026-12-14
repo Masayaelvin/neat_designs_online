@@ -27,6 +27,11 @@ PAYSTACK_BASE_URL = os.getenv(
     "https://api.paystack.co",
 )
 
+DEFAULT_FROM_EMAIL = os.getenv(
+    "DEFAULT_FROM_EMAIL",
+    "Neat Designs <acctsmasayaelvin@gmail.com>",
+)
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/

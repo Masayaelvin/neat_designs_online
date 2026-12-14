@@ -20,9 +20,6 @@ from apps.delivery.services.delivery_service import (
 )
 import logging
 
-from apps.notifications.services.notification_service import (
-    notify_order_received,
-)
 from apps.orders.models import Order, Payment
 from apps.orders.services import create_order_from_cart
 from django.views.decorators.http import require_POST
@@ -264,22 +261,10 @@ def checkout(request):
                     errors.extend(exc.messages)
                     estimated_total = None
                 else:
-                    email_sent = notify_order_received(order)
-
-                    if email_sent:
-                        messages.success(
-                            request,
-                            "Your order was created successfully. "
-                            "A confirmation email has been sent to "
-                            f"{order.customer_email}.",
-                        )
-                    else:
-                        messages.warning(
-                            request,
-                            "Your order was created, but we could not "
-                            "send the confirmation email. Please contact "
-                            "us if you need assistance.",
-                        )
+                    messages.success(
+                        request,
+                        "Your order was created successfully.",
+                    )
 
                     return redirect(
                         "orders:confirmation",

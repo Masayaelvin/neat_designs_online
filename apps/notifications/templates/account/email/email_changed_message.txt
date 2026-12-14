@@ -1,0 +1,4 @@
+The email address for your Neat Designs account was changed.
+
+Previous email: {{ from_email }}
+New email: {{ to_email }}

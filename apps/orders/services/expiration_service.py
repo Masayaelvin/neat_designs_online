@@ -5,6 +5,9 @@ from django.utils import timezone
 from apps.orders.choices import OrderStatus
 from apps.orders.models import Order, Payment
 from apps.orders.payment_choices import PaymentStatus
+from apps.notifications.services.notification_service import (
+    notify_order_expired,
+)
 
 
 ACTIVE_PAYMENT_STATUSES = (
@@ -75,6 +78,7 @@ def expire_order(order_id, *, now=None):
 
     order.status = OrderStatus.EXPIRED
     order.save(update_fields=["status", "updated_at"])
+    transaction.on_commit(lambda: notify_order_expired(order))
 
     return True
 

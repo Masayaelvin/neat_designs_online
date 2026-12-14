@@ -1,0 +1,6 @@
+{% extends "emails/base_email.html" %}
+{% block title %}Order delivered | Neat Designs{% endblock %}
+{% block content %}
+<h2>Your order has been marked as delivered</h2>
+<p>Order <strong>{{ order.order_number }}</strong> has been marked as delivered.</p>
+{% endblock %}

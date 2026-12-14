@@ -1,0 +1,3 @@
+Order expired
+
+Your order {{ order.order_number }} expired because its payment reservation elapsed.

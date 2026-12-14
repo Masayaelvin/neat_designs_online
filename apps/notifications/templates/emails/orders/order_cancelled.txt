@@ -1,0 +1,4 @@
+Order cancelled
+
+Your order {{ order.order_number }} has been cancelled.
+Recipient: {{ order.customer_name }}

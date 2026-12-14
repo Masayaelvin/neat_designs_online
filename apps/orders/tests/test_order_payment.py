@@ -265,6 +265,22 @@ class CreateOrderFromCartTests(TestCase):
             10,
         )
 
+    @patch(
+        "apps.orders.services.expiration_service.notify_order_expired"
+    )
+    def test_expiration_notification_runs_after_commit(self, mock_notify):
+        order = self.create_shop_collection_order()
+        order.reservation_expires_at = (
+            timezone.now() - timedelta(minutes=1)
+        )
+        order.save(update_fields=["reservation_expires_at"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            result = expire_order(order.pk)
+
+        self.assertTrue(result)
+        mock_notify.assert_called_once()
+
     def test_does_not_expire_order_before_deadline(self):
         order = self.create_shop_collection_order()
 
