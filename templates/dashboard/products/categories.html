@@ -1,0 +1,77 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-product-categories">
+
+  <div class="row between gap-12" style="margin-bottom:18px;flex-wrap:wrap">
+    <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:products' %}">
+      {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+      All products
+    </a>
+  </div>
+
+  {% include "dashboard/products/_wizard.html" %}
+
+  <form method="post" class="panel">
+    {% csrf_token %}
+
+    <div class="panel__head">
+      <div>
+        <h3>Categories</h3>
+        <p>Pick every category this product belongs to. Sub-categories are listed under their parent.</p>
+      </div>
+    </div>
+
+    <div class="panel__body">
+      <div class="cat-group">
+        {% for root in tree %}
+          <div class="cat-branch">
+            <label class="cat-row">
+              <input type="checkbox" name="categories" value="{{ root.obj.pk }}"
+                     {% if root.selected %}checked{% endif %}>
+              <span class="grow">
+                <b>{{ root.obj.name }}</b>
+                {% if not root.obj.is_active %}<span class="badge badge--neutral">Inactive</span>{% endif %}
+              </span>
+            </label>
+
+            {% for child in root.children %}
+              <label class="cat-row cat-row--depth-1">
+                <input type="checkbox" name="categories" value="{{ child.obj.pk }}"
+                       {% if child.selected %}checked{% endif %}>
+                <span class="grow">
+                  {{ child.obj.name }}
+                  {% if not child.obj.is_active %}<span class="badge badge--neutral">Inactive</span>{% endif %}
+                </span>
+              </label>
+
+              {% for grandchild in child.children %}
+                <label class="cat-row cat-row--depth-2">
+                  <input type="checkbox" name="categories" value="{{ grandchild.obj.pk }}"
+                         {% if grandchild.selected %}checked{% endif %}>
+                  <span class="grow">{{ grandchild.obj.name }}</span>
+                </label>
+              {% endfor %}
+            {% endfor %}
+          </div>
+        {% empty %}
+          <p class="empty">
+            No categories exist yet. Create them in the
+            <a href="{% url 'admin:catalogue_category_changelist' %}">Django admin</a>,
+            then come back to this step.
+          </p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel__foot">
+      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'images' %}">Skip for now</a>
+      <button class="btn btn--primary btn--sm" type="submit">
+        Save &amp; continue
+        {% include "dashboard/includes/icon.html" with name="arrow-right" %}
+      </button>
+    </div>
+  </form>
+</section>
+{% endblock %}

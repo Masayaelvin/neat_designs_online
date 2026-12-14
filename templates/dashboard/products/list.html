@@ -1,0 +1,98 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-products">
+
+  <div class="chart-card">
+    <div class="chart-card__head">
+      <div>
+        <h3>Inventory</h3>
+        <p>{{ rows|length }} product(s) &middot; {{ low_count }} low on stock</p>
+      </div>
+      <div class="row gap-8">
+        <form method="get" class="row gap-8" id="productFilters">
+          <input class="input" style="width:200px;height:38px" type="search" name="q"
+                 value="{{ query }}" placeholder="Search products">
+          <select class="select" name="status" onchange="this.form.submit()">
+            <option value="all"{% if status == "all" %} selected{% endif %}>All statuses</option>
+            {% for value, label in statuses %}
+              <option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        <a class="btn btn--primary btn--sm" href="{% url 'dashboard:product_create' %}">
+          {% include "dashboard/includes/icon.html" with name="plus" %}
+          Add product
+        </a>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Product</th><th>Category</th><th class="num">Price</th>
+            <th class="num">Stock</th><th class="num">Sold</th><th>Status</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="inventoryBody">
+          {% for row in rows %}
+            <tr>
+              <td>
+                <div class="cust">
+                  {% if row.image %}
+                    <img class="thumb" style="width:40px;height:40px"
+                         src="{% if row.image.thumbnail_image %}/media/{{ row.image.thumbnail_image }}{% else %}/media/{{ row.image.image }}{% endif %}"
+                         alt="{{ row.product.name }}">
+                  {% else %}
+                    <span class="thumb thumb--blank" style="width:40px;height:40px">{% include "dashboard/includes/icon.html" with name="image" %}</span>
+                  {% endif %}
+                  <div>
+                    <b style="font-size:13.5px">
+                      <a href="{% url 'dashboard:product_detail' row.product.id %}">{{ row.product.name }}</a>
+                    </b>
+                    <span>{{ row.variant_count }} variant{{ row.variant_count|pluralize }}</span>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <span class="small muted">
+                  {% for category in row.product.categories.all %}{{ category.name }}{% if not forloop.last %}, {% endif %}{% empty %}&mdash;{% endfor %}
+                </span>
+              </td>
+              <td class="num"><b>{{ row.product.base_price|floatformat:0 }}</b></td>
+              <td class="num">{{ row.stock.stock }}</td>
+              <td class="num">{{ row.units_sold }}</td>
+              <td>
+                <span class="badge {{ row.stock.badge }}"><span class="dot"></span>{{ row.stock.label }}</span>
+                {% if row.product.status != "active" %}
+                  <span class="badge badge--neutral">{{ row.product.get_status_display }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="row-actions">
+                  <a class="mini-btn" title="Open" href="{% url 'dashboard:product_detail' row.product.id %}">
+                    {% include "dashboard/includes/icon.html" with name="eye" %}
+                  </a>
+                  <a class="mini-btn" title="Edit images" href="{% url 'dashboard:product_edit' row.product.id 'images' %}">
+                    {% include "dashboard/includes/icon.html" with name="image" %}
+                  </a>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7">
+                <p class="empty">
+                  No products yet. <a href="{% url 'dashboard:product_create' %}">Add the first one</a>.
+                </p>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

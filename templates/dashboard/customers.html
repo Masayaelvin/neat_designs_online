@@ -1,0 +1,94 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-customers">
+
+  <div class="stats stats--3">
+    <div class="stat">
+      <div class="stat__top">
+        <span class="stat__label">Total customers</span>
+        <span class="stat__icon stat__icon--ink">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 20a6.4 6.4 0 0112.8 0"/></svg>
+        </span>
+      </div>
+      <div class="stat__value">{{ stats.total }}</div>
+      <div class="stat__foot"><span class="stat__delta stat__delta--up">{{ stats.total }}</span><span>registered profiles</span></div>
+    </div>
+
+    <div class="stat">
+      <div class="stat__top">
+        <span class="stat__label">Repeat buyers</span>
+        <span class="stat__icon stat__icon--green">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        </span>
+      </div>
+      <div class="stat__value">{{ stats.repeat_pct }}%</div>
+      <div class="stat__foot"><span class="stat__delta stat__delta--up">{{ stats.repeat }}</span><span>ordered twice or more</span></div>
+    </div>
+
+    <div class="stat">
+      <div class="stat__top">
+        <span class="stat__label">Avg. lifetime value</span>
+        <span class="stat__icon stat__icon--accent">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z"/></svg>
+        </span>
+      </div>
+      <div class="stat__value">{{ stats.avg_lifetime|floatformat:0 }}</div>
+      <div class="stat__foot"><span class="stat__delta stat__delta--up">{{ stats.total }}</span><span>across all buyers</span></div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card__head">
+      <div>
+        <h3>Customers</h3>
+        <p>{{ stats.total }} registered &middot; <span id="customerCount">{{ rows|length }} shown</span></p>
+      </div>
+      <div class="row gap-8">
+        <input class="input" style="width:190px;height:38px" type="search"
+               placeholder="Search customers" id="custSearch" value="{{ query }}">
+        <select class="select" id="custFilter">
+          {% for key, label in segments %}
+            <option value="{{ key }}"{% if key == segment %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div style="padding:20px">
+      <div class="user-grid" id="customerGrid">
+        {% for row in rows %}
+          <article class="ucard" data-card
+                   data-segment="{{ row.segment }}"
+                   data-search="{{ row.name|lower }} {{ row.email|lower }}">
+            <div class="ucard__top">
+              <span class="ucard__av" style="background:{{ row.tone }}">{{ row.initials }}</span>
+              <div class="grow">
+                <div class="ucard__name">{{ row.name }}</div>
+                <div class="ucard__email">{{ row.email }}</div>
+              </div>
+              <span class="badge {{ row.badge }}">{{ row.segment_label }}</span>
+            </div>
+
+            <div class="row gap-6 small muted">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 21s-7-4.6-7-10a7 7 0 1114 0c0 5.4-7 10-7 10z"/><circle cx="12" cy="11" r="2.4"/></svg>
+              {% if row.town %}{{ row.town.town|default:row.town.county|default:"—" }}{% else %}No address{% endif %}
+              <span class="muted">&middot;</span>
+              {{ row.joined|date:"M Y" }}
+            </div>
+
+            <div class="ucard__stats">
+              <div class="ucard__stat"><span>Orders</span><b>{{ row.orders }}</b></div>
+              <div class="ucard__stat"><span>Lifetime</span><b>{{ row.lifetime|floatformat:0 }}</b></div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+      <p class="empty" id="customerEmpty"{% if rows %} style="display:none"{% endif %}>
+        No customers match that filter.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}

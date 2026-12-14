@@ -1,0 +1,19 @@
+<div class="dash-modal" id="dashModal" aria-hidden="true">
+  <div class="dash-modal__scrim" data-modal-close></div>
+  <div class="dash-modal__panel" role="dialog" aria-modal="true" aria-labelledby="dashModalTitle">
+    <div class="dash-modal__head">
+      <div>
+        <h3 id="dashModalTitle">Confirm</h3>
+        <p class="small muted" id="dashModalSub"></p>
+      </div>
+      <button class="mini-btn" type="button" data-modal-close aria-label="Close">
+        {% include "dashboard/includes/icon.html" with name="x" %}
+      </button>
+    </div>
+    <div class="dash-modal__body" id="dashModalBody"></div>
+    <div class="dash-modal__foot">
+      <button class="btn btn--ghost btn--sm" type="button" data-modal-close>Cancel</button>
+      <button class="btn btn--primary btn--sm" type="button" id="dashModalConfirm">Confirm</button>
+    </div>
+  </div>
+</div>

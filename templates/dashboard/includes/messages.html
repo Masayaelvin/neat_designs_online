@@ -1,0 +1,15 @@
+{% if messages %}
+<div class="dash-flash">
+  {% for message in messages %}
+    <div class="dash-flash__item dash-flash__item--{{ message.tags|default:'info' }}">
+      <span class="dash-flash__ic">
+        {% if message.tags == "success" %}{% include "dashboard/includes/icon.html" with name="check" %}
+        {% elif message.tags == "error" or message.tags == "warning" %}{% include "dashboard/includes/icon.html" with name="x" %}
+        {% else %}{% include "dashboard/includes/icon.html" with name="bell" %}{% endif %}
+      </span>
+      <span class="grow">{{ message }}</span>
+      <button class="dash-flash__close" type="button" aria-label="Dismiss">&times;</button>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}

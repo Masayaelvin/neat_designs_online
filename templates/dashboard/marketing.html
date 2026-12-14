@@ -1,0 +1,52 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-marketing">
+
+  <div class="dash-flash" style="margin-bottom:18px">
+    <div class="dash-flash__item dash-flash__item--info">
+      <span class="dash-flash__ic">{% include "dashboard/includes/icon.html" with name="bell" %}</span>
+      <span class="grow">
+        Marketing has no backend models yet. These panels are kept exactly as
+        designed so the layout is complete — nothing here is wired or saved.
+      </span>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div><h3>Campaign performance</h3><p>Last 30 days</p></div>
+        <button class="btn btn--ghost btn--sm" type="button" disabled>New campaign</button>
+      </div>
+      <div class="chart-card__body">
+        <div class="plist" id="campaigns">
+          {% for name, pct, value in campaigns %}
+            <div>
+              <div class="plist__top"><b>{{ name }}</b><span>{{ value }}</span></div>
+              <div class="bar"><div class="bar__fill" style="width:{{ pct }}%;background:#171614"></div></div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div><h3>Email &amp; SMS</h3><p>Subscriber engagement</p></div>
+      </div>
+      <div class="chart-card__body">
+        <div class="plist" id="emailPerf">
+          {% for name, pct, value in email_perf %}
+            <div>
+              <div class="plist__top"><b>{{ name }}</b><span>{{ value }}</span></div>
+              <div class="bar"><div class="bar__fill" style="width:{{ pct }}%;background:#b87961"></div></div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

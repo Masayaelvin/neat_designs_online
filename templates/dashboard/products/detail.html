@@ -1,0 +1,142 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-product-detail">
+
+  <div class="row between gap-12" style="margin-bottom:18px;flex-wrap:wrap">
+    <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:products' %}">
+      {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+      All products
+    </a>
+
+    <div class="row gap-8">
+      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'categories' %}">Categories</a>
+      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'images' %}">Images</a>
+      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'options' %}">Options &amp; stock</a>
+
+      {% if can_activate %}
+        <form method="post" action="{% url 'dashboard:product_activate' product.id %}" class="inline-form"
+              data-confirm="Publish this product to the storefront? It needs at least one image."
+              data-confirm-title="Publish product"
+              data-confirm-label="Publish"
+              data-confirm-tone="primary">
+          {% csrf_token %}
+          <button class="btn btn--primary btn--sm" type="submit">Publish</button>
+        </form>
+      {% endif %}
+
+      <form method="post" action="{% url 'dashboard:product_delete' product.id %}" class="inline-form"
+            data-confirm="Delete “{{ product.name }}”? Its images and variants go with it. This cannot be undone."
+            data-confirm-title="Delete product"
+            data-confirm-label="Delete"
+            data-confirm-tone="danger">
+        {% csrf_token %}
+        <button class="btn btn--ghost btn--sm" type="submit" style="color:#b33b35">
+          {% include "dashboard/includes/icon.html" with name="trash" %}
+          Delete
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="panel">
+      <div class="panel__head">
+        <div>
+          <h3>{{ product.name }}</h3>
+          <p>{{ product.brand|default:"No brand set" }}</p>
+        </div>
+        <span class="badge {% if product.status == 'active' %}badge--success{% else %}badge--neutral{% endif %}">
+          <span class="dot"></span>{{ product.get_status_display }}
+        </span>
+      </div>
+
+      <div class="panel__body">
+        {% if images %}
+          <div class="thumb-strip">
+            {% for image in images %}
+              <img src="{% if image.display_image %}/media/{{ image.display_image }}{% else %}/media/{{ image.image }}{% endif %}"
+                   alt="{{ image.alt_text|default:product.name }}"
+                   class="{% if image.is_primary %}is-primary{% endif %}">
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="empty">No images yet — a product cannot be published without one.</p>
+        {% endif %}
+
+        <dl class="kv">
+          <dt>Base price</dt><dd>{{ product.base_price|floatformat:2 }}</dd>
+          <dt>Slug</dt><dd class="mono">/shop/product/{{ product.slug }}/</dd>
+          <dt>Featured</dt><dd>{% if product.is_featured %}Yes{% else %}No{% endif %}</dd>
+          <dt>Stock</dt>
+          <dd><span class="badge {{ stock.badge }}"><span class="dot"></span>{{ stock.label }}</span> &middot; {{ stock.stock }} unit(s)</dd>
+          <dt>Categories</dt>
+          <dd>
+            {% for category in product.categories.all %}
+              <span class="chip">{{ category.name }}</span>
+            {% empty %}
+              <span class="muted">None assigned</span>
+            {% endfor %}
+          </dd>
+          <dt>Created</dt><dd>{{ product.created_at|date:"d M Y, H:i" }}</dd>
+        </dl>
+
+        {% if product.description %}
+          <p class="small" style="margin-top:14px;color:var(--color-secondary)">{{ product.description|linebreaksbr }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head"><div><h3>Options</h3><p>What this product offers</p></div></div>
+      <div class="panel__body">
+        {% for assignment in assignments %}
+          <div class="cat-row" style="align-items:flex-start">
+            <div class="grow">
+              <b>{{ assignment.option.name }}</b>
+              <div class="value-chips" style="margin-top:6px">
+                {% for value in assignment.values.all %}
+                  <span class="value-chip is-static">{{ value.value }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+        {% empty %}
+          <p class="empty">No options assigned yet.</p>
+        {% endfor %}
+      </div>
+
+      <div class="panel__head"><div><h3>Variants</h3><p>{{ variants|length }} SKU(s)</p></div></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>SKU</th><th>Combination</th><th>Image</th><th class="num">Price</th><th class="num">Stock</th><th class="num">Sold</th></tr></thead>
+          <tbody>
+            {% for row in variants %}
+              <tr>
+                <td class="mono small">{{ row.variant.sku }}</td>
+                <td class="small muted">{{ row.options|default:"—" }}</td>
+                <td>
+                  {% if row.image %}
+                    <span class="variant-image__thumb">
+                      <img src="{% if row.image.thumbnail_image %}/media/{{ row.image.thumbnail_image }}{% else %}/media/{{ row.image.image }}{% endif %}"
+                           alt="{{ row.image.alt_text|default:row.variant.sku }}">
+                    </span>
+                  {% else %}
+                    <span class="variant-image__empty"></span>
+                  {% endif %}
+                </td>
+                <td class="num">{{ row.variant.effective_price|floatformat:2 }}</td>
+                <td class="num">{{ row.variant.stock_quantity }}</td>
+                <td class="num">{{ row.sold }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6"><p class="empty">No variants yet.</p></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

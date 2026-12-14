@@ -1,0 +1,86 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-product-create">
+
+  <div class="row between gap-12" style="margin-bottom:18px;flex-wrap:wrap">
+    <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:products' %}">
+      {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+      All products
+    </a>
+  </div>
+
+  {% include "dashboard/products/_wizard.html" %}
+
+  <form method="post" class="panel" novalidate>
+    {% csrf_token %}
+
+    <div class="panel__head">
+      <div>
+        <h3>Product details</h3>
+        <p>The basics — you can change any of this later.</p>
+      </div>
+    </div>
+
+    <div class="panel__body">
+      {% if form.non_field_errors %}
+        <div class="field__error">{{ form.non_field_errors|join:" " }}</div>
+      {% endif %}
+
+      <div class="form-grid">
+        <div class="field span-2">
+          <label class="field__label" for="{{ form.name.id_for_label }}">Product name</label>
+          {{ form.name }}
+          <span class="field__hint">Slug preview: <span class="mono" id="slugPreview">&mdash;</span></span>
+          {% if form.name.errors %}<span class="field__error">{{ form.name.errors|join:" " }}</span>{% endif %}
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.brand.id_for_label }}">Brand</label>
+          {{ form.brand }}
+          {% if form.brand.errors %}<span class="field__error">{{ form.brand.errors|join:" " }}</span>{% endif %}
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.base_price.id_for_label }}">Base price</label>
+          {{ form.base_price }}
+          <span class="field__hint">Variants can override this.</span>
+          {% if form.base_price.errors %}<span class="field__error">{{ form.base_price.errors|join:" " }}</span>{% endif %}
+        </div>
+
+        <div class="field span-2">
+          <label class="field__label" for="{{ form.description.id_for_label }}">Description</label>
+          {{ form.description }}
+          {% if form.description.errors %}<span class="field__error">{{ form.description.errors|join:" " }}</span>{% endif %}
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="{{ form.status.id_for_label }}">Initial status</label>
+          {{ form.status }}
+          <span class="field__hint">Draft keeps it hidden until you publish.</span>
+          {% if form.status.errors %}<span class="field__error">{{ form.status.errors|join:" " }}</span>{% endif %}
+        </div>
+
+        <div class="field">
+          <span class="field__label">Featured</span>
+          <label class="switch">
+            {{ form.is_featured }}
+            <span class="switch__track"></span>
+            <span>Show on the homepage</span>
+          </label>
+          {% if form.is_featured.errors %}<span class="field__error">{{ form.is_featured.errors|join:" " }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="panel__foot">
+      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:products' %}">Cancel</a>
+      <button class="btn btn--primary btn--sm" type="submit">
+        Create &amp; continue
+        {% include "dashboard/includes/icon.html" with name="arrow-right" %}
+      </button>
+    </div>
+  </form>
+</section>
+{% endblock %}

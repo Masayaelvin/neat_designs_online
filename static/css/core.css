@@ -1,0 +1,567 @@
+/* ============================================================
+   NEAT DESIGNS — Core Design System v2
+   Warm copper / charcoal palette, reference: thebag.ke
+   ============================================================ */
+
+:root {
+  /* ---- Brand colours ---- */
+  --color-primary: #171614;
+  --color-secondary: #6f6258;
+  --color-accent: #b87961;
+  --color-accent-light: #d5a58f;
+
+  /* ---- Backgrounds ---- */
+  --color-background: #faf8f5;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1ede8;
+
+  /* ---- Text ---- */
+  --color-text: #24211f;
+  --color-text-muted: #77716b;
+  --color-text-light: #ffffff;
+
+  /* ---- Borders and states ---- */
+  --color-border: #e8e1da;
+  --color-success: #347653;
+  --color-error: #b33b35;
+  --color-warning: #b07d3a;
+  --color-info: #5b6f7d;
+
+  /* ---- Compatibility tokens ---- */
+  --color-cream: var(--color-background);
+  --color-ivory: var(--color-surface-muted);
+  --color-copper: var(--color-accent);
+  --color-copper-dark: #81442e;
+  --color-rose-gold: #bd896d;
+  --color-charcoal: var(--color-text);
+  --color-muted: var(--color-text-muted);
+  --color-white: var(--color-surface);
+
+  /* ---- Warm neutral scale (derived) ---- */
+  --warm-900: #171614;
+  --warm-800: #24211f;
+  --warm-700: #3a3532;
+  --warm-600: #6f6258;
+  --warm-500: #8d8177;
+  --warm-400: #b3a89e;
+  --warm-300: #d4ccc3;
+  --warm-200: #e8e1da;
+  --warm-100: #f1ede8;
+  --warm-50:  #faf8f5;
+
+  /* ---- Copper scale ---- */
+  --copper-700: #81442e;
+  --copper-600: #9a5f47;
+  --copper-500: #b87961;
+  --copper-400: #d5a58f;
+  --copper-300: #e4c7b8;
+  --copper-100: #f7ece6;
+  --copper-50:  #fbf5f1;
+
+  /* ---- Typography ---- */
+  --font-heading: Georgia, "Times New Roman", ui-serif, serif;
+  --font-body: Arial, Helvetica, sans-serif;
+  --font-display: var(--font-heading);
+  --font-mono: "SF Mono", Consolas, monospace;
+
+  /* ---- Layout ---- */
+  --container-width: 1280px;
+  --page-gutter: 5%;
+  --max-w: var(--container-width);
+  --nav-h: 88px;
+
+  /* ---- Brand logo height (artwork is portrait; height drives the width) ---- */
+  --logo-h: 56px;
+
+  /* ---- Effects ---- */
+  --shadow-soft: 0 4px 20px rgba(0, 0, 0, 0.05);
+  --shadow-lift: 0 12px 32px rgba(0, 0, 0, 0.08);
+  --shadow-deep: 0 24px 60px rgba(0, 0, 0, 0.14);
+  --shadow-copper: 0 8px 22px rgba(184, 121, 97, 0.28);
+  --transition: 0.25s ease;
+
+  /* ---- Radius ---- */
+  --r-xs: 3px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  /* ---- Motion ---- */
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --t-fast: .16s var(--ease);
+  --t: var(--transition);
+  --t-slow: .5s var(--ease-out);
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--color-text);
+  background: var(--color-background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 15px;
+  line-height: 1.65;
+  letter-spacing: .005em;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+  font-weight: 400;
+  letter-spacing: -.015em;
+  margin: 0;
+  line-height: 1.16;
+}
+
+p { margin: 0; }
+
+a { color: inherit; text-decoration: none; }
+
+img { max-width: 100%; display: block; }
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button { cursor: pointer; border: none; background: none; }
+
+::selection { background: var(--copper-300); color: var(--warm-900); }
+
+/* ============================================================
+   Typography utilities
+   ============================================================ */
+
+.eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.eyebrow--muted { color: var(--color-text-muted); }
+
+.rule {
+  display: block;
+  width: 34px;
+  height: 1px;
+  background: var(--color-accent);
+  border: 0;
+  margin: 0;
+}
+
+.display-1 { font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1.06; }
+.display-2 { font-size: clamp(1.9rem, 3.3vw, 2.75rem); line-height: 1.14; }
+.display-3 { font-size: clamp(1.4rem, 2.1vw, 1.85rem); line-height: 1.2; }
+
+.lede { font-size: 16px; color: var(--color-secondary); line-height: 1.75; }
+.muted { color: var(--color-text-muted); }
+.small { font-size: 13px; }
+.tiny { font-size: 11.5px; }
+.serif { font-family: var(--font-heading); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 46px;
+  padding: 0 26px;
+  border-radius: var(--r-sm);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  transition: all var(--t);
+  border: 1px solid transparent;
+}
+
+.btn--primary {
+  background: var(--color-primary);
+  color: var(--color-text-light);
+}
+.btn--primary:hover {
+  background: var(--warm-700);
+  box-shadow: var(--shadow-lift);
+}
+
+.btn--accent {
+  background: var(--color-accent);
+  color: var(--color-text-light);
+  box-shadow: var(--shadow-copper);
+}
+.btn--accent:hover {
+  background: var(--copper-600);
+  transform: translateY(-1px);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+.btn--ghost:hover {
+  border-color: var(--warm-400);
+  background: var(--color-surface);
+}
+
+.btn--outline-light {
+  background: transparent;
+  color: var(--color-text-light);
+  border-color: rgba(255,255,255,.4);
+}
+.btn--outline-light:hover { background: rgba(255,255,255,.14); border-color: #fff; }
+
+.btn--sm { height: 38px; padding: 0 16px; font-size: 13px; }
+.btn--lg { height: 52px; padding: 0 32px; font-size: 15px; }
+.btn--block { width: 100%; }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+
+.btn .btn__arrow { transition: transform var(--t); }
+.btn:hover .btn__arrow { transform: translateX(4px); }
+
+/* ============================================================
+   Form controls
+   ============================================================ */
+
+.field { display: block; margin-bottom: 18px; }
+
+.field__label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: 7px;
+}
+
+.input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  font-size: 14px;
+  color: var(--color-text);
+  transition: all var(--t);
+}
+
+.input::placeholder { color: var(--warm-400); }
+
+.input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(184, 121, 97, .12);
+}
+
+.input--search { padding-left: 38px; }
+
+.select {
+  height: 42px;
+  padding: 0 32px 0 13px;
+  background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5' stroke='%236f6258' stroke-width='1.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+  appearance: none;
+  cursor: pointer;
+  transition: all var(--t);
+}
+.select:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(184,121,97,.12);
+}
+
+.checkbox { display: flex; align-items: center; gap: 9px; cursor: pointer; font-size: 13px; color: var(--color-secondary); }
+.checkbox input { width: 16px; height: 16px; accent-color: var(--color-accent); cursor: pointer; flex: none; }
+
+/* ============================================================
+   Chips / badges / pills
+   ============================================================ */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-secondary);
+  cursor: pointer;
+  transition: all var(--t);
+  white-space: nowrap;
+}
+.chip:hover { border-color: var(--warm-400); color: var(--color-text); }
+.chip.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-light);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.badge--success { background: #e8f2ec; color: var(--color-success); }
+.badge--warning { background: #faf1e3; color: var(--color-warning); }
+.badge--danger  { background: #f9e9e7; color: var(--color-error); }
+.badge--info    { background: #ecf0f3; color: var(--color-info); }
+.badge--neutral { background: var(--color-surface-muted); color: var(--color-secondary); }
+.badge--accent  { background: var(--copper-100); color: var(--copper-700); }
+
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+
+/* ============================================================
+   Cards & surfaces
+   ============================================================ */
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-soft);
+}
+
+.card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.card__title { font-family: var(--font-heading); font-size: 17px; font-weight: 400; }
+.card__body { padding: 22px; }
+
+/* ============================================================
+   Layout helpers
+   ============================================================ */
+
+.wrap {
+  width: 100%;
+  max-width: var(--container-width);
+  margin: 0 auto;
+  padding: 0 var(--page-gutter);
+}
+
+.stack   { display: flex; flex-direction: column; }
+.row     { display: flex; align-items: center; }
+.between { display: flex; align-items: center; justify-content: space-between; }
+.gap-4{gap:4px} .gap-6{gap:6px} .gap-8{gap:8px} .gap-10{gap:10px}
+.gap-12{gap:12px} .gap-16{gap:16px} .gap-24{gap:24px}
+.gap-32{gap:32px}
+.grow { flex: 1 1 auto; min-width: 0; }
+.center { display: flex; align-items: center; justify-content: center; }
+.wrapf { flex-wrap: wrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.grid { display: grid; gap: 24px; }
+
+/* ============================================================
+   Logo
+   The brand mark is the supplied artwork (couple + gold gown +
+   scripted "Neat DESIGNS" wordmark) with its background removed.
+   ============================================================ */
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+
+/* The full artwork already contains the wordmark, so the HTML wordmark
+   text is retired in favour of this single image.
+
+   Sizing: --logo-h is the visible height of the ARTWORK itself, so any
+   context padding is added on top of it via the --logo-pad variable.
+   With content-box sizing, height refers to the image content, which is
+   exactly what we want. */
+.logo__img {
+  display: block;
+  width: auto;
+  height: var(--logo-h, 54px);
+  max-height: 100%;
+  object-fit: contain;
+  object-position: left center;
+  flex: none;
+  border: 0;
+  padding: var(--logo-pad, 0);
+  background: var(--logo-plate, transparent);
+  border-radius: var(--r-sm);
+}
+
+/* Legacy square mark — kept only so old markup still renders sanely. */
+.logo__mark {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--r-sm);
+  background: var(--color-primary);
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+}
+.logo__mark::after {
+  content: "";
+  position: absolute;
+  left: -30%;
+  bottom: -60%;
+  width: 160%;
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: 50%;
+  transform: rotate(-10deg);
+}
+.logo__mark span {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  color: var(--color-text-light);
+  line-height: 1;
+  padding-bottom: 1px;
+}
+
+.logo__word {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  letter-spacing: .005em;
+  line-height: 1.1;
+  color: var(--color-primary);
+}
+.logo__word small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  margin-top: 3px;
+}
+
+.logo--light .logo__word { color: var(--color-text-light); }
+
+/* On dark surfaces the artwork's pale "DESIGNS" line and deep navy
+   silhouettes lose contrast against charcoal, so we seat the mark on a
+   light plate that keeps the original artwork readable. */
+.logo--light .logo__img {
+  --logo-plate: var(--color-surface);
+  --logo-pad: 8px 10px;
+}
+
+/* ============================================================
+   Table
+   ============================================================ */
+
+.table-wrap { overflow-x: auto; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.table tbody tr { transition: background var(--t-fast); }
+.table tbody tr:hover { background: var(--color-background); }
+.table tbody tr:last-child td { border-bottom: none; }
+
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ============================================================
+   Animations
+   ============================================================ */
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to   { transform: none; }
+}
+
+.reveal { animation: fadeUp .6s var(--ease-out) both; }
+.reveal-1 { animation-delay: .06s; }
+.reveal-2 { animation-delay: .12s; }
+.reveal-3 { animation-delay: .18s; }
+.reveal-4 { animation-delay: .24s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+   Scrollbar
+   ============================================================ */
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-surface-muted); }
+::-webkit-scrollbar-thumb { background: var(--warm-300); border-radius: 99px; border: 2px solid var(--color-surface-muted); }
+::-webkit-scrollbar-thumb:hover { background: var(--warm-400); }
+
+/* ============================================================
+   Print
+   ============================================================ */
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+}

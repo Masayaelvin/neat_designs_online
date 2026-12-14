@@ -1,0 +1,348 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-product-options">
+
+  <div class="row between gap-12" style="margin-bottom:18px;flex-wrap:wrap">
+    <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:products' %}">
+      {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+      All products
+    </a>
+  </div>
+
+  {% include "dashboard/products/_wizard.html" %}
+
+  <!-- ---------- Step A: choose options and their values ---------- -->
+  <form method="post" class="panel">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_options">
+
+    <div class="panel__head">
+      <div>
+        <h3>Options</h3>
+        <p>Tick an option, then pick which of its values this product offers.</p>
+      </div>
+    </div>
+
+    <div class="panel__body">
+      {% if option_rows %}
+        <div class="option-stack">
+          {% for row in option_rows %}
+            <div class="option-card is-on">
+              <label class="option-card__head">
+                <input type="checkbox" name="option_ids" value="{{ row.option.pk }}" checked data-option-toggle>
+                <b>{{ row.option.name }}</b>
+                <span class="small muted">{{ row.values|length }} value{{ row.values|length|pluralize }} selected</span>
+                <span class="option-card__select">Select</span>
+              </label>
+
+              <div class="option-card__body">
+                <div class="value-chips">
+                  {% for value in row.option.values.all %}
+                    <label class="value-chip{% if value in row.values %} is-on{% endif %}">
+                      <input type="checkbox" name="values_{{ row.option.pk }}" value="{{ value.pk }}"
+                             data-value {% if value in row.values %}checked{% endif %}>
+                      <span>{{ value.value }}</span>
+                    </label>
+                  {% endfor %}
+                </div>
+                <button class="btn btn--ghost btn--sm" type="button" data-select-all style="margin-top:10px">Select all</button>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if unused_options %}
+        <div class="option-stack" style="margin-top:{{ 18|add:0 }}px">
+          {% for option in unused_options %}
+            <div class="option-card">
+              <label class="option-card__head">
+                <input type="checkbox" name="option_ids" value="{{ option.pk }}" data-option-toggle>
+                <b>{{ option.name }}</b>
+                <span class="small muted">Not used yet</span>
+                <span class="option-card__select">Select</span>
+              </label>
+
+              <div class="option-card__body">
+                <div class="value-chips">
+                  {% for value in option.values.all %}
+                    <label class="value-chip">
+                      <input type="checkbox" name="values_{{ option.pk }}" value="{{ value.pk }}" data-value>
+                      <span>{{ value.value }}</span>
+                    </label>
+                  {% endfor %}
+                </div>
+                <button class="btn btn--ghost btn--sm" type="button" data-select-all style="margin-top:10px">Select all</button>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if not option_rows and not unused_options %}
+        <p class="empty">
+          No options exist yet. Create the first one below — for example
+          “Size” with the values S, M, L, XL.
+        </p>
+      {% endif %}
+    </div>
+
+    <div class="panel__foot">
+      <button class="btn btn--primary btn--sm" type="submit">Save options</button>
+    </div>
+  </form>
+
+  <!-- ---------- Step B: create a new reusable option ---------- -->
+  <form method="post" class="panel" style="margin-top:18px">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_option">
+
+    <div class="panel__head">
+      <div>
+        <h3>New option</h3>
+        <p>Options are shared across the catalogue — create once, reuse everywhere.</p>
+      </div>
+    </div>
+
+    <div class="panel__body">
+      <div class="form-grid">
+        <div class="field">
+          <label class="field__label" for="{{ new_option_form.name.id_for_label }}">Option name</label>
+          {{ new_option_form.name }}
+        </div>
+        <div class="field">
+          <label class="field__label" for="{{ new_option_form.values.id_for_label }}">Values</label>
+          {{ new_option_form.values }}
+          <span class="field__hint">Comma separated. Duplicates are ignored.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel__foot">
+      <button class="btn btn--ghost btn--sm" type="submit">
+        {% include "dashboard/includes/icon.html" with name="plus" %}
+        Create option
+      </button>
+    </div>
+  </form>
+
+  <!-- ---------- Step B2: add values to an existing option ---------- -->
+  <form method="post" class="panel" style="margin-top:18px" id="newOptionValuePanel">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_option_value">
+
+    <div class="panel__head">
+      <div>
+        <h3>New option value</h3>
+        <p>Add a value to an option that already exists — for example a new colour.</p>
+      </div>
+    </div>
+
+    <div class="panel__body">
+      {% if all_options %}
+        <div class="form-grid">
+          <div class="field">
+            <label class="field__label" for="{{ new_value_form.option.id_for_label }}">Option</label>
+            {{ new_value_form.option }}
+          </div>
+          <div class="field">
+            <label class="field__label" for="{{ new_value_form.values.id_for_label }}">New value(s)</label>
+            {{ new_value_form.values }}
+            <span class="field__hint">Comma separated. Values the option already has are skipped.</span>
+          </div>
+        </div>
+        <div class="field" style="margin-top:12px">
+          <span class="field__label">Existing values</span>
+          <div class="option-values-preview" id="optionValuesPreview">
+            <span class="small muted">Pick an option to see its current values.</span>
+          </div>
+          {{ value_map|json_script:"option-values-map" }}
+        </div>
+      {% else %}
+        <p class="empty">
+          No options exist yet. Create one above with “New option”, then add
+          more values to it here.
+        </p>
+      {% endif %}
+    </div>
+
+    <div class="panel__foot">
+      <button class="btn btn--ghost btn--sm" type="submit"{% if not all_options %} disabled{% endif %}>
+        {% include "dashboard/includes/icon.html" with name="plus" %}
+        Add value
+      </button>
+    </div>
+  </form>
+
+  <!-- ---------- Step C: variants from the combination matrix ---------- -->
+  <form method="post" enctype="multipart/form-data" class="panel" style="margin-top:18px">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_variants">
+
+    <div class="panel__head">
+      <div>
+        <h3>Variants</h3>
+        <p>One SKU per combination. Leave a SKU blank to skip that row. Each variant can carry its own image.</p>
+      </div>
+      <span class="small muted" id="variantCount"></span>
+    </div>
+
+    {% if combos %}
+      <div class="table-wrap">
+        <table class="table matrix">
+          <thead>
+            <tr>
+              <th>Combination</th>
+              <th>SKU</th>
+              <th class="num">Stock</th>
+              <th class="num">Price override</th>
+              <th>Image</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for combo in combos %}
+              <tr>
+                <td>
+                  <input type="hidden" name="combo_key" value="{{ combo.key }}">
+                  <b class="small">{{ combo.label }}</b>
+                  <div class="value-ids mono" style="display:none">{{ combo.key }}</div>
+                </td>
+                <td>
+                  <input class="input input--sm" type="text" name="sku_{{ combo.key }}"
+                         value="{{ combo.sku }}" data-sku maxlength="100">
+                </td>
+                <td class="num">
+                  <input class="input input--sm" type="number" min="0"
+                         name="stock_{{ combo.key }}" value="{{ combo.stock|default:0 }}" data-stock>
+                </td>
+                <td class="num">
+                  <input class="input input--sm" type="number" min="0" step="0.01"
+                         name="price_{{ combo.key }}"
+                         value="{% if combo.price %}{{ combo.price }}{% endif %}"
+                         placeholder="Base" data-price>
+                </td>
+                <td>
+                  <div class="variant-image">
+                    {% if combo.images %}
+                      {% for image in combo.images %}
+                        <span class="variant-image__thumb">
+                          <img src="{% if image.thumbnail_image %}/media/{{ image.thumbnail_image }}{% else %}/media/{{ image.image }}{% endif %}"
+                               alt="{{ image.alt_text|default:combo.label }}">
+                        </span>
+                      {% endfor %}
+                    {% else %}
+                      <span class="variant-image__empty"></span>
+                    {% endif %}
+                    <label class="btn btn--ghost btn--xs variant-image__pick">
+                      {% include "dashboard/includes/icon.html" with name="upload" %}
+                      <span data-image-label>{% if combo.images %}Replace{% else %}Add image{% endif %}</span>
+                      <input type="file" name="image_{{ combo.key }}" accept="image/jpeg,image/png,image/webp"
+                             class="visually-hidden" data-variant-image>
+                    </label>
+                  </div>
+                </td>
+                <td>
+                  {% if combo.variant %}
+                    <span class="badge badge--success"><span class="dot"></span>Exists</span>
+                  {% else %}
+                    <span class="badge badge--neutral"><span class="dot"></span>New</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel__body" style="border-top:1px solid var(--color-border)">
+        <div class="row gap-8" style="flex-wrap:wrap">
+          <div class="field" style="max-width:180px">
+            <label class="field__label" for="bulkStock">Set empty stock to</label>
+            <input class="input input--sm" type="number" min="0" id="bulkStock" value="10">
+          </div>
+          <button class="btn btn--ghost btn--sm" type="button" id="applyBulkStock" style="align-self:flex-end">Apply</button>
+        </div>
+      </div>
+    {% else %}
+      <div class="panel__body">
+        <p class="empty">
+          No combinations yet. Save at least one option with two or more values,
+          and the matrix appears here.
+        </p>
+      </div>
+    {% endif %}
+
+    <div class="panel__foot">
+      <button class="btn btn--primary btn--sm" type="submit"{% if not combos %} disabled{% endif %}>
+        Create variants
+      </button>
+    </div>
+  </form>
+
+  <!-- ---------- Step D: finish ---------- -->
+  <form method="post" class="panel" style="margin-top:18px">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="finish">
+
+    <div class="panel__head">
+      <div>
+        <h3>Finish</h3>
+        <p>Publishing needs at least one image and one variant.</p>
+      </div>
+    </div>
+
+    <div class="panel__body">
+      <dl class="kv">
+        <dt>Images</dt>
+        <dd>
+          {{ image_count }} uploaded
+          {% if not has_images %}<span class="badge badge--warning">Needed to publish</span>{% endif %}
+        </dd>
+        <dt>Variants</dt>
+        <dd>
+          {{ variant_count }} created
+          {% if not variant_count %}<span class="badge badge--warning">None yet</span>{% endif %}
+        </dd>
+      </dl>
+
+      <div class="form-grid" style="margin-top:14px">
+        <div class="field">
+          <label class="field__label" for="finishStatus">Status</label>
+          <select class="select" name="status" id="finishStatus">
+            <option value="draft">Draft — hidden from the storefront</option>
+            <option value="active"{% if can_finish %} selected{% endif %}{% if not can_finish %} disabled{% endif %}>
+              Active — live on the storefront
+            </option>
+          </select>
+          {% if not can_finish %}
+            <span class="field__hint">Add an image and a variant to unlock publishing.</span>
+          {% endif %}
+        </div>
+
+        <div class="field">
+          <span class="field__label">Featured</span>
+          <label class="switch">
+            <input type="checkbox" name="is_featured"{% if product.is_featured %} checked{% endif %}>
+            <span class="switch__track"></span>
+            <span>Show on the homepage</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel__foot">
+      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'images' %}">
+        {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+        Back to images
+      </a>
+      <button class="btn btn--primary btn--sm" type="submit">
+        Save product
+        {% include "dashboard/includes/icon.html" with name="check" %}
+      </button>
+    </div>
+  </form>
+</section>
+{% endblock %}

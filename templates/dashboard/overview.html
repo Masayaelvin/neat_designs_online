@@ -1,0 +1,241 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-overview">
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat__top">
+        <span class="stat__label">Revenue</span>
+        <span class="stat__icon stat__icon--accent">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 6.5C17 4.6 14.8 3.5 12 3.5S7 4.6 7 6.5s2 2.7 5 3.5 5 1.9 5 4-2.2 3.5-5 3.5-5-1.1-5-3"/></svg>
+        </span>
+      </div>
+      <div class="stat__value">{{ kpis.revenue.value }}</div>
+      <div class="stat__foot">
+        {% if kpis.revenue.delta is not None %}
+          <span class="stat__delta {% if kpis.revenue.delta >= 0 %}stat__delta--up{% else %}stat__delta--down{% endif %}">
+            {% if kpis.revenue.delta >= 0 %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+            {% else %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            {% endif %}
+            {{ kpis.revenue.delta|stringformat:"+.1f" }}%
+          </span>
+        {% else %}
+          <span class="stat__delta">New</span>
+        {% endif %}
+        <span>vs last month</span>
+      </div>
+      <svg class="stat__spark" viewBox="0 0 200 30" preserveAspectRatio="none" data-spark=""></svg>
+    </div>
+
+    <div class="stat">
+      <div class="stat__top">
+        <span class="stat__label">Orders</span>
+        <span class="stat__icon stat__icon--ink">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12l2 5H4l2-5z"/><path d="M5 7v13h14V7"/></svg>
+        </span>
+      </div>
+      <div class="stat__value">{{ kpis.orders.value }}</div>
+      <div class="stat__foot">
+        {% if kpis.orders.delta is not None %}
+          <span class="stat__delta {% if kpis.orders.delta >= 0 %}stat__delta--up{% else %}stat__delta--down{% endif %}">
+            {% if kpis.orders.delta >= 0 %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+            {% else %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            {% endif %}
+            {{ kpis.orders.delta|stringformat:"+.1f" }}%
+          </span>
+        {% else %}
+          <span class="stat__delta">New</span>
+        {% endif %}
+        <span>vs last month</span>
+      </div>
+      <svg class="stat__spark" viewBox="0 0 200 30" preserveAspectRatio="none" data-spark=""></svg>
+    </div>
+
+    <div class="stat">
+      <div class="stat__top">
+        <span class="stat__label">Customers</span>
+        <span class="stat__icon stat__icon--green">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 20a6.4 6.4 0 0112.8 0"/><path d="M16 5.2a3.4 3.4 0 010 5.6M18 20a6.4 6.4 0 00-2-4.6"/></svg>
+        </span>
+      </div>
+      <div class="stat__value">{{ kpis.customers.value }}</div>
+      <div class="stat__foot">
+        {% if kpis.customers.delta is not None %}
+          <span class="stat__delta {% if kpis.customers.delta >= 0 %}stat__delta--up{% else %}stat__delta--down{% endif %}">
+            {% if kpis.customers.delta >= 0 %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+            {% else %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            {% endif %}
+            {{ kpis.customers.delta|stringformat:"+.1f" }}%
+          </span>
+        {% else %}
+          <span class="stat__delta">New</span>
+        {% endif %}
+        <span>vs last month</span>
+      </div>
+      <svg class="stat__spark" viewBox="0 0 200 30" preserveAspectRatio="none" data-spark=""></svg>
+    </div>
+
+    <div class="stat">
+      <div class="stat__top">
+        <span class="stat__label">Avg. order value</span>
+        <span class="stat__icon stat__icon--blue">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/></svg>
+        </span>
+      </div>
+      <div class="stat__value">{{ kpis.aov.value }}</div>
+      <div class="stat__foot">
+        {% if kpis.aov.delta is not None %}
+          <span class="stat__delta {% if kpis.aov.delta >= 0 %}stat__delta--up{% else %}stat__delta--down{% endif %}">
+            {% if kpis.aov.delta >= 0 %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+            {% else %}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+            {% endif %}
+            {{ kpis.aov.delta|stringformat:"+.1f" }}%
+          </span>
+        {% else %}
+          <span class="stat__delta">New</span>
+        {% endif %}
+        <span>vs last month</span>
+      </div>
+      <svg class="stat__spark" viewBox="0 0 200 30" preserveAspectRatio="none" data-spark=""></svg>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts">
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Revenue over time</h3>
+          <p>Net sales after discounts, last 12 months</p>
+        </div>
+        <div class="seg" id="chartSeg">
+          <button class="is-active" data-range="12">12 months</button>
+          <button data-range="6">6 months</button>
+          <button data-range="3">3 months</button>
+        </div>
+      </div>
+      <div class="chart-card__body">
+        <div id="revChart"></div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Sales by category</h3>
+          <p>Share of revenue this month</p>
+        </div>
+      </div>
+      <div class="chart-card__body">
+        <div class="donut-wrap">
+          <div id="catDonut" class="donut"></div>
+          <div class="legend" id="catLegend">
+            {% for category in categories %}
+              <div class="legend__row">
+                <span class="legend__sw" style="background:{{ category.color }}"></span>
+                <span>{{ category.name }}</span>
+                <b>{{ category.pct }}%</b>
+              </div>
+            {% empty %}
+              <p class="small muted">No paid orders this month yet.</p>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent orders + activity -->
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Recent orders</h3>
+          <p>Latest activity across all channels</p>
+        </div>
+        <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:orders' %}">View all</a>
+      </div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Order</th><th>Customer</th><th>Status</th><th class="num">Total</th></tr>
+          </thead>
+          <tbody id="recentOrders">
+            {% for row in recent_orders %}
+              <tr>
+                <td><a class="order-id" href="{% url 'dashboard:order_detail' row.order.id %}">{{ row.order.order_number }}</a></td>
+                <td>
+                  <div class="cust">
+                    <span class="cust__av" style="background:{{ row.tone }}">{{ row.initials }}</span>
+                    <div>
+                      <b>{{ row.order.customer_name|default:row.order.customer_email }}</b>
+                      <span>{{ row.order.created_at|date:"d M Y" }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td><span class="badge {{ row.badge }}"><span class="dot"></span>{{ row.label }}</span></td>
+                <td class="num"><b>{{ row.order.total|floatformat:0 }}</b></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4"><p class="empty">No orders yet.</p></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Activity</h3>
+          <p>Live store events</p>
+        </div>
+      </div>
+      <div class="chart-card__body">
+        <div class="feed" id="activityFeed">
+          {% for event in feed %}
+            <div class="feed__item">
+              <span class="feed__ic" style="background:{{ event.bg }};color:{{ event.fg }}">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">{{ event.path|safe }}</svg>
+              </span>
+              <div class="feed__txt">{{ event.text|safe }}<div class="feed__time">{{ event.when }}</div></div>
+            </div>
+          {% empty %}
+            <p class="empty">Nothing has happened yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{{ chart_json|safe_json|json_script:"dash-series" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/charts.js' %}"></script>
+<script>
+  window.DASH_DATA = {
+    series: JSON.parse(document.getElementById('dash-series').textContent),
+    categories: {{ categories|safe_json }},
+    category_center: "{{ category_center|escapejs }}",
+    currency: "{{ currency|escapejs }}",
+    sparks: [
+      {{ kpis.revenue.spark|safe_json }},
+      {{ kpis.orders.spark|safe_json }},
+      {{ kpis.customers.spark|safe_json }},
+      {{ kpis.aov.spark|safe_json }}
+    ]
+  };
+</script>
+{% endblock %}

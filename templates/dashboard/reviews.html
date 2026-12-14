@@ -1,0 +1,54 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-reviews">
+
+  <div class="dash-flash" style="margin-bottom:18px">
+    <div class="dash-flash__item dash-flash__item--info">
+      <span class="dash-flash__ic">{% include "dashboard/includes/icon.html" with name="bell" %}</span>
+      <span class="grow">
+        Reviews have no backend model yet, so this table renders empty. The
+        layout, columns and Reply action are kept as designed.
+      </span>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card__head">
+      <div><h3>Reviews awaiting response</h3><p>Nothing to reply to yet</p></div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Product</th><th>Customer</th><th>Rating</th><th>Comment</th><th>Date</th><th></th></tr>
+        </thead>
+        <tbody id="reviewsBody">
+          {% for review in reviews %}
+            <tr>
+              <td><b class="small">{{ review.product }}</b></td>
+              <td class="small">{{ review.customer }}</td>
+              <td>
+                <span class="row gap-4" style="color:#b87961">
+                  {% for _ in "12345"|make_list %}
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="{% if forloop.counter <= review.rating %}currentColor{% else %}none{% endif %}" stroke="currentColor" stroke-width="1.5"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z"/></svg>
+                  {% endfor %}
+                </span>
+              </td>
+              <td class="small muted" style="max-width:340px">{{ review.comment }}</td>
+              <td class="small muted">{{ review.date }}</td>
+              <td><button class="btn btn--ghost btn--sm" type="button" data-reply="{{ review.customer }}">Reply</button></td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6">
+                <p class="empty">No reviews yet — the reviews model does not exist in the backend.</p>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

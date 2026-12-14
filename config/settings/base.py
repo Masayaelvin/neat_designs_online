@@ -65,6 +65,8 @@ INSTALLED_APPS = [
     "apps.delivery.apps.DeliveryConfig",
     'apps.orders.apps.OrdersConfig',
     'apps.notifications.apps.NotificationsConfig',
+    # Staff dashboard (templates + read-only aggregations over the apps above).
+    'apps.dashboard.apps.DashboardConfig',
     'phonenumber_field',
     #allauth authentication apps
     "allauth",

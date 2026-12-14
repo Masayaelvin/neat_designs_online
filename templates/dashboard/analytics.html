@@ -1,0 +1,117 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-analytics">
+
+  <div class="charts">
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Revenue &amp; orders</h3>
+          <p>Monthly performance, compared year on year</p>
+        </div>
+        <div class="seg" id="anSeg">
+          <button class="is-active" data-range="12">12 months</button>
+          <button data-range="6">6 months</button>
+          <button data-range="3">3 months</button>
+        </div>
+      </div>
+      <div class="chart-card__body">
+        <div id="comboChart"></div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Order funnel</h3>
+          <p>From placed to delivered</p>
+        </div>
+      </div>
+      <div class="chart-card__body">
+        <div class="plist">
+          {% for step in funnel %}
+            <div>
+              <div class="plist__top"><b>{{ step.label }}</b><span>{{ step.value }} <span class="muted">&middot; {{ step.pct }}%</span></span></div>
+              <div class="bar"><div class="bar__fill" style="width:{{ step.pct }}%;background:linear-gradient(90deg,#171614,#b87961)"></div></div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Top performing products</h3>
+          <p>Ranked by revenue</p>
+        </div>
+      </div>
+      <div class="chart-card__body">
+        <div class="plist" id="topProducts">
+          {% for row in top_products %}
+            <div>
+              <div class="plist__top">
+                <b><a href="{% url 'dashboard:product_detail' row.product.id %}">{{ row.product.name }}</a></b>
+                <span>{{ row.revenue|floatformat:0 }}</span>
+              </div>
+              <div class="bar"><div class="bar__fill" style="width:{{ row.pct }}%;background:linear-gradient(90deg,#171614,#b87961)"></div></div>
+            </div>
+          {% empty %}
+            <p class="empty">No sales recorded yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Sales by county</h3>
+          <p>Order distribution</p>
+        </div>
+      </div>
+      <div class="chart-card__body">
+        <div class="plist" id="geoBreakdown">
+          {% for region in regions %}
+            <div>
+              <div class="plist__top"><b>{{ region.name }}</b><span>{{ region.pct }}%</span></div>
+              <div class="bar"><div class="bar__fill" style="width:{{ region.pct }}%;background:#171614"></div></div>
+            </div>
+          {% empty %}
+            <p class="empty">No delivery counties recorded yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card__head">
+      <div>
+        <h3>Conversion funnel</h3>
+        <p>From order placed to delivered</p>
+      </div>
+    </div>
+    <div class="chart-card__body">
+      <div id="funnel"></div>
+    </div>
+  </div>
+</section>
+
+{{ chart_json|safe_json|json_script:"an-series" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/charts.js' %}"></script>
+<script>
+  window.DASH_DATA = {
+    series: JSON.parse(document.getElementById('an-series').textContent),
+    currency: "{{ currency|escapejs }}",
+    funnel: {{ funnel|safe_json }}
+  };
+</script>
+{% endblock %}

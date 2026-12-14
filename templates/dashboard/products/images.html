@@ -1,0 +1,114 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-product-images">
+
+  <div class="row between gap-12" style="margin-bottom:18px;flex-wrap:wrap">
+    <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:products' %}">
+      {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+      All products
+    </a>
+  </div>
+
+  {% include "dashboard/products/_wizard.html" %}
+
+  <div class="panel">
+    <div class="panel__head">
+      <div>
+        <h3>Images</h3>
+        <p>{{ images|length }} of {{ max_images }} used &middot; the first upload becomes the cover</p>
+      </div>
+    </div>
+
+    <div class="panel__body">
+      <div class="image-grid">
+        {% for image in images %}
+          <div class="image-tile{% if image.is_primary %} is-primary{% endif %}">
+            <img src="{% if image.display_image %}/media/{{ image.display_image }}{% else %}/media/{{ image.image }}{% endif %}"
+                 alt="{{ image.alt_text|default:product.name }}">
+            {% if image.is_primary %}<span class="image-tile__flag">Cover</span>{% endif %}
+            <div class="image-tile__actions">
+              {% if not image.is_primary %}
+                <form method="post" action="{% url 'dashboard:product_image_primary' product.id image.id %}" class="inline-form">
+                  {% csrf_token %}
+                  <button class="mini-btn" type="submit" title="Make cover">
+                    {% include "dashboard/includes/icon.html" with name="check" %}
+                  </button>
+                </form>
+              {% endif %}
+              <form method="post" action="{% url 'dashboard:product_image_delete' product.id image.id %}" class="inline-form"
+                    data-confirm="Remove this image?"
+                    data-confirm-title="Remove image"
+                    data-confirm-label="Remove"
+                    data-confirm-tone="danger">
+                {% csrf_token %}
+                <button class="mini-btn mini-btn--danger" type="submit" title="Remove">
+                  {% include "dashboard/includes/icon.html" with name="trash" %}
+                </button>
+              </form>
+            </div>
+          </div>
+        {% empty %}
+          <p class="empty" style="grid-column:1/-1">No images yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if remaining > 0 %}
+      <form method="post" enctype="multipart/form-data" class="panel__body" style="border-top:1px solid var(--color-border)">
+        {% csrf_token %}
+
+        <div class="dropzone" id="dropzone">
+          <input type="file" name="images" multiple accept="image/jpeg,image/png,image/webp"
+                 class="visually-hidden" id="imageInput" data-image-input>
+          <span class="dropzone__icon">{% include "dashboard/includes/icon.html" with name="upload" %}</span>
+          <b>Drop images here or click to browse</b>
+          <span class="small muted">
+            JPEG, PNG or WebP &middot; up to 2 MB each &middot;
+            {{ remaining }} slot{{ remaining|pluralize }} left
+          </span>
+          <span class="small" id="uploadCount"></span>
+        </div>
+
+        <div class="preview-row" id="previewRow"></div>
+
+        <div class="field" style="margin-top:16px">
+          <label class="field__label" for="altText">Alt text</label>
+          <input class="input" type="text" name="alt_text" id="altText"
+                 placeholder="e.g. “Noir varsity, front”" maxlength="255">
+          <span class="field__hint">Applied to every image in this upload.</span>
+        </div>
+
+        <div class="panel__foot" style="padding-left:0;padding-right:0;padding-bottom:0">
+          <button class="btn btn--primary btn--sm" type="submit">
+            Upload
+            {% include "dashboard/includes/icon.html" with name="arrow-right" %}
+          </button>
+        </div>
+      </form>
+    {% else %}
+      <div class="panel__foot">
+        <span class="small muted">Image limit reached — remove one to upload another.</span>
+        <a class="btn btn--primary btn--sm" href="{% url 'dashboard:product_edit' product.id 'options' %}">
+          Continue
+          {% include "dashboard/includes/icon.html" with name="arrow-right" %}
+        </a>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="row between gap-12" style="margin-top:14px">
+    <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'categories' %}">
+      {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+      Back to categories
+    </a>
+    {% if images %}
+      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'options' %}">
+        Skip to options
+        {% include "dashboard/includes/icon.html" with name="arrow-right" %}
+      </a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

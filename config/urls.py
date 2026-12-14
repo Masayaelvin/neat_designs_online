@@ -21,6 +21,9 @@ from django.conf.urls.static import static
 # from config.views import home 
 
 urlpatterns = [
+    # Staff dashboard. Declared before the storefront include so
+    # /dashboard/ is never swallowed by the catch-all storefront routes.
+    path("dashboard/", include("apps.dashboard.urls")),
     path("checkout/", include("apps.orders.urls")),
     path("", include("apps.storefront.urls")),  # Include the storefront app urls
     path('admin/', admin.site.urls),

@@ -1,0 +1,99 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}{{ page_title|default:"Dashboard" }}{% endblock %} — Neat Designs Admin</title>
+<link rel="icon" type="image/png" href="{% static 'img/brand/favicon.png' %}">
+<link rel="stylesheet" href="{% static 'css/core.css' %}">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+<link rel="stylesheet" href="{% static 'css/admin_dash.css' %}">
+</head>
+<body class="dash">
+
+<!-- ============ SIDEBAR ============ -->
+<aside class="side" id="side">
+  <div class="side__brand">
+    <a href="{% url 'dashboard:overview' %}" class="logo logo--light">
+      <img class="logo__img" src="{% static 'img/brand/logo-mark.png' %}" alt="Neat Designs" width="169" height="240">
+    </a>
+  </div>
+
+  <nav class="side__nav">
+    {% for group in nav_groups %}
+      <div class="side__label">{{ group.label }}</div>
+      {% for item in group.items %}
+        <a class="side__item{% if item.active %} is-active{% endif %}"
+           href="{{ item.url }}"
+           data-view="{{ item.key }}">
+          {% include "dashboard/includes/icon.html" with name=item.icon %}
+          {{ item.label }}
+          {% if item.pill %}<span class="side__pill">{{ item.pill }}</span>{% endif %}
+        </a>
+      {% endfor %}
+    {% endfor %}
+
+    <div class="side__label">System</div>
+    <a class="side__item" href="{% url 'storefront:home' %}" target="_blank" rel="noopener">
+      {% include "dashboard/includes/icon.html" with name="store" %}
+      View storefront
+    </a>
+    <a class="side__item" href="{% url 'admin:index' %}">
+      {% include "dashboard/includes/icon.html" with name="cog" %}
+      Django admin
+    </a>
+  </nav>
+
+  <div class="side__foot">
+    <div class="side__user">
+      <span class="side__av">{{ admin_user.initials }}</span>
+      <div class="grow">
+        <b>{{ admin_user.name|truncatechars:22 }}</b>
+        <span>{{ admin_user.role }}</span>
+      </div>
+      <a href="{% url 'account_logout' %}" class="side__logout" title="Sign out" aria-label="Sign out">
+        {% include "dashboard/includes/icon.html" with name="logout" %}
+      </a>
+    </div>
+  </div>
+</aside>
+<div class="side-backdrop" id="sideBackdrop"></div>
+
+<!-- ============ MAIN ============ -->
+<div class="main">
+
+  <header class="topbar">
+    <button class="icon-btn--light menu-btn" id="menuBtn" aria-label="Toggle menu">
+      {% include "dashboard/includes/icon.html" with name="menu" %}
+    </button>
+
+    <div class="topbar__title">
+      <h1>{{ page_title }}</h1>
+      <p class="topbar__sub">{{ page_subtitle }}</p>
+    </div>
+
+    <form class="topbar__search" action="{% url 'dashboard:orders' %}" method="get">
+      {% include "dashboard/includes/icon.html" with name="search" %}
+      <input class="input" type="search" name="q" value="{{ query|default:'' }}"
+             placeholder="Search orders, customers…">
+    </form>
+
+    <button class="icon-btn--light" type="button" title="Notifications" id="notifBtn">
+      {% include "dashboard/includes/icon.html" with name="bell" %}
+      {% if order_counts.attention %}<span class="notif-dot"></span>{% endif %}
+    </button>
+    <a href="{% url 'storefront:home' %}" class="btn btn--primary btn--sm" target="_blank" rel="noopener">Storefront</a>
+  </header>
+
+  <div class="dash__body">
+    {% include "dashboard/includes/messages.html" %}
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<div class="toast-host" id="toastHost"></div>
+{% include "dashboard/includes/modal.html" %}
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

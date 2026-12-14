@@ -1,0 +1,131 @@
+{% extends "dashboard/base.html" %}
+{% load static dash %}
+
+{% block content %}
+<section class="view is-active" id="view-order-detail">
+
+  <div class="row between gap-12" style="margin-bottom:18px;flex-wrap:wrap">
+    <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:orders' %}">
+      {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+      All orders
+    </a>
+
+    <div class="row gap-8">
+      {% if next_status %}
+        <form method="post" action="{% url 'dashboard:order_advance' order.id %}" class="inline-form"
+              data-confirm="Move this order to “{{ next_label }}”?"
+              data-confirm-title="Advance order"
+              data-confirm-label="Move to {{ next_label }}"
+              data-confirm-tone="primary">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="btn btn--primary btn--sm" type="submit">
+            {% include "dashboard/includes/icon.html" with name="arrow-right" %}
+            Move to {{ next_label }}
+          </button>
+        </form>
+      {% else %}
+        <span class="badge {{ badge }}"><span class="dot"></span>{{ label }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <!-- Line items -->
+    <div class="panel">
+      <div class="panel__head">
+        <div>
+          <h3>Items</h3>
+          <p>{{ items|length }} line item{{ items|length|pluralize }}</p>
+        </div>
+        <span class="badge {{ badge }}"><span class="dot"></span>{{ label }}</span>
+      </div>
+
+      <div class="line-items">
+        {% for item in items %}
+          <div class="line-item">
+            {% if item.product_image %}
+              <img class="thumb" style="width:52px;height:52px" src="/media/{{ item.product_image }}" alt="{{ item.product_name }}">
+            {% else %}
+              <span class="thumb thumb--blank" style="width:52px;height:52px">{% include "dashboard/includes/icon.html" with name="image" %}</span>
+            {% endif %}
+            <div class="grow">
+              <b>{{ item.product_name }}</b>
+              <span class="small muted">
+                {{ item.sku }}
+                {% for name, value in item.selected_options.items %} &middot; {{ name }}: {{ value }}{% endfor %}
+              </span>
+            </div>
+            <div class="line-item__num">
+              <b>{{ item.line_total|floatformat:2 }}</b>
+              <span class="small muted">{{ item.quantity }} &times; {{ item.unit_price|floatformat:2 }}</span>
+            </div>
+          </div>
+        {% empty %}
+          <p class="empty">This order has no items.</p>
+        {% endfor %}
+      </div>
+
+      <div class="totals">
+        <div class="totals__row"><span>Subtotal</span><b>{{ order.subtotal|floatformat:2 }}</b></div>
+        <div class="totals__row"><span>Delivery</span><b>{% if order.delivery_fee is not None %}{{ order.delivery_fee|floatformat:2 }}{% else %}&mdash;{% endif %}</b></div>
+        <div class="totals__row totals__row--grand"><span>Total</span><b>{{ order.total|floatformat:2 }} <span class="small muted">{{ order.currency }}</span></b></div>
+      </div>
+    </div>
+
+    <!-- Customer + delivery -->
+    <div class="panel">
+      <div class="panel__head"><div><h3>Customer</h3><p>Who placed the order</p></div></div>
+      <div class="panel__body">
+        <div class="cust">
+          <span class="cust__av" style="background:{{ tone }}">{{ initials }}</span>
+          <div>
+            <b>{{ order.customer_name|default:"Guest" }}</b>
+            <span>{{ order.customer_email }}</span>
+          </div>
+        </div>
+
+        <dl class="kv">
+          <dt>Phone</dt><dd>{{ order.customer_phone|default:"—" }}</dd>
+          <dt>Placed</dt><dd>{{ order.created_at|date:"d M Y, H:i" }}</dd>
+          <dt>Reference</dt><dd class="mono">{{ order.order_number }}</dd>
+        </dl>
+      </div>
+
+      <div class="panel__head"><div><h3>Delivery</h3><p>Where it is going</p></div></div>
+      <div class="panel__body">
+        <dl class="kv">
+          <dt>Method</dt><dd>{{ order.get_delivery_method_display }}</dd>
+          <dt>Recipient</dt><dd>{{ order.recipient_name|default:order.customer_name|default:"—" }}</dd>
+          <dt>Phone</dt><dd>{{ order.recipient_phone|default:order.customer_phone|default:"—" }}</dd>
+          {% if order.courier_name %}<dt>Courier</dt><dd>{{ order.courier_name }}</dd>{% endif %}
+          <dt>Address</dt>
+          <dd>
+            {{ order.destination_address|default:"—" }}
+            {% if order.delivery_town %}<br>{{ order.delivery_estate }}{% if order.delivery_estate %}, {% endif %}{{ order.delivery_town }}{% endif %}
+            {% if order.delivery_county %}<br>{{ order.delivery_county }}{% endif %}
+          </dd>
+          <dt>Courier fee</dt><dd>{{ order.courier_fee|floatformat:2 }} {{ order.currency }}</dd>
+          <dt>Handling</dt><dd>{{ order.handling_fee|floatformat:2 }} {{ order.currency }}</dd>
+        </dl>
+      </div>
+
+      <div class="panel__head"><div><h3>Payments</h3><p>Recorded against this order</p></div></div>
+      <div class="panel__body">
+        <dl class="kv">
+          {% for payment in payments %}
+            <dt>{{ payment.get_method_display }}</dt>
+            <dd>
+              {{ payment.amount|floatformat:2 }} {{ order.currency }}
+              <span class="badge badge--neutral">{{ payment.get_status_display }}</span>
+              {% if payment.provider_reference %}<br><span class="small muted mono">{{ payment.provider_reference }}</span>{% endif %}
+            </dd>
+          {% empty %}
+            <dt>Payment</dt><dd class="muted">Nothing recorded yet.</dd>
+          {% endfor %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

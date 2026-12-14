@@ -1,0 +1,18 @@
+{# Wizard progress bar, shared by the four creation steps. #}
+<ol class="wizard">
+  {% for step in wizard %}
+    <li class="wizard__step is-{{ step.state }}">
+      {% if step.url and step.state != "todo" %}
+        <a href="{{ step.url }}">
+          <span class="wizard__num">{% if step.state == "done" %}{% include "dashboard/includes/icon.html" with name="check" %}{% else %}{{ forloop.counter }}{% endif %}</span>
+          {{ step.label }}
+        </a>
+      {% else %}
+        <span>
+          <span class="wizard__num">{{ forloop.counter }}</span>
+          {{ step.label }}
+        </span>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ol>
