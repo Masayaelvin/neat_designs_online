@@ -1,0 +1,49 @@
+{% extends "dashboard/base.html" %}
+
+{% block content %}
+<section class="dash-section">
+  <div class="dash-section__head">
+    <div>
+      <h2>Staff accounts</h2>
+      <p>Only the main administrator can create or deactivate staff accounts.</p>
+    </div>
+    <a href="{% url 'dashboard:staff_account_create' %}" class="btn btn--primary">Create staff account</a>
+  </div>
+
+  <div class="data-card">
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Account</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for account in staff_users %}
+          <tr>
+            <td>
+              <b>{{ account.get_full_name|default:account.email }}</b>
+              <div class="muted">{{ account.email }}</div>
+            </td>
+            <td>{% if account.is_superuser %}Main administrator{% else %}Staff{% endif %}</td>
+            <td>{% if account.is_active %}Active{% else %}Deactivated{% endif %}</td>
+            <td>
+              {% if not account.is_superuser %}
+                <form method="post" action="{% url 'dashboard:staff_account_toggle' account.id %}">
+                  {% csrf_token %}
+                  <button type="submit" class="mini-btn">
+                    {% if account.is_active %}Deactivate{% else %}Activate{% endif %}
+                  </button>
+                </form>
+              {% else %}
+                <span class="muted">Protected</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4">No staff accounts.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}

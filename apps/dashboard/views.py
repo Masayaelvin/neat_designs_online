@@ -9,6 +9,9 @@ import json
 from decimal import Decimal
 
 from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Sum
@@ -17,6 +20,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.timesince import timesince
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.catalogue.models import (
@@ -48,9 +52,14 @@ from .forms import (
     NewOptionValueForm,
     OptionValueChoiceForm,
     ProductDetailsForm,
+    StaffAccountForm,
     VariantRowForm,
 )
-from .permissions import staff_required
+from .permissions import (
+    dashboard_permission_required,
+    staff_required,
+    superuser_required,
+)
 from .services import (
     ATTENTION_STATUSES,
     CHART_COLORS,
@@ -83,22 +92,33 @@ NAV = [
             ("customers", "Customers", "customers", "users"),
         ],
     ),
-    (
-        "Growth",
-        [
-            ("analytics", "Analytics", "analytics", "bars"),
-            ("marketing", "Marketing", "marketing", "mega"),
-            ("reviews", "Reviews", "reviews", "star"),
-        ],
-    ),
+    ("Growth", [("analytics", "Analytics", "analytics", "bars")]),
 ]
 
 
 def shell_context(request, *, active, title, subtitle):
     counts = queries.order_counts()
+    user = request.user
 
     nav = []
     for label, items in NAV:
+        visible_items = []
+        for url_name, item_label, key, icon in items:
+            if user.is_superuser:
+                visible = True
+            elif key == "orders":
+                visible = user.has_perm("orders.view_order")
+            elif key == "products":
+                visible = user.has_perm("catalogue.view_product")
+            elif key == "customers":
+                visible = user.has_perm("customers.view_customerprofile")
+            elif key == "analytics":
+                visible = user.has_perm("orders.view_order")
+            else:
+                visible = True
+            if visible:
+                visible_items.append((url_name, item_label, key, icon))
+
         nav.append(
             {
                 "label": label,
@@ -115,12 +135,11 @@ def shell_context(request, *, active, title, subtitle):
                             else None
                         ),
                     }
-                    for url_name, item_label, key, icon in items
+                    for url_name, item_label, key, icon in visible_items
                 ],
             }
         )
 
-    user = request.user
     display = user.get_full_name() or user.email
     return {
         "nav_groups": nav,
@@ -132,6 +151,7 @@ def shell_context(request, *, active, title, subtitle):
             "email": user.email,
             "initials": initials(display),
             "role": "Super administrator" if user.is_superuser else "Staff",
+            "is_superuser": user.is_superuser,
         },
         "order_counts": counts,
         "today_label": timezone.localtime().strftime("%A, %d %B %Y"),
@@ -140,6 +160,98 @@ def shell_context(request, *, active, title, subtitle):
 
 def _json_boot(payload):
     return json.dumps(payload, default=str)
+
+
+def admin_login(request):
+    """Custom administrative login for the Neat Designs dashboard."""
+    if request.user.is_authenticated:
+        if request.user.is_active and request.user.is_staff:
+            return redirect("dashboard:overview")
+        logout(request)
+
+    form = AuthenticationForm(request, data=request.POST or None)
+    next_url = request.GET.get("next") or request.POST.get("next")
+    if next_url and not url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = None
+
+    if request.method == "POST" and form.is_valid():
+        user = form.get_user()
+        if not user.is_active or not user.is_staff:
+            form.add_error(None, "This account does not have dashboard access.")
+        else:
+            login(request, user)
+            return redirect(next_url or reverse("dashboard:overview"))
+
+    return render(
+        request,
+        "dashboard/login.html",
+        {"form": form, "next": next_url},
+    )
+
+
+@require_POST
+def admin_logout(request):
+    logout(request)
+    return redirect("dashboard:login")
+
+
+@superuser_required
+def staff_accounts(request):
+    user_model = get_user_model()
+    staff_users = user_model.objects.filter(is_staff=True).order_by(
+        "-is_superuser",
+        "email",
+    )
+    context = shell_context(
+        request,
+        active="staff",
+        title="Staff accounts",
+        subtitle="Manage the people who can access this dashboard",
+    )
+    context["staff_users"] = staff_users
+    return render(request, "dashboard/staff/list.html", context)
+
+
+@superuser_required
+def staff_account_create(request):
+    form = StaffAccountForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        messages.success(
+            request,
+            f"Staff account created for {user.email}.",
+        )
+        return redirect("dashboard:staff_accounts")
+
+    context = shell_context(
+        request,
+        active="staff",
+        title="Create staff account",
+        subtitle="Grant only the dashboard functions this person needs",
+    )
+    context["form"] = form
+    return render(request, "dashboard/staff/create.html", context)
+
+
+@superuser_required
+@require_POST
+def staff_account_toggle(request, user_id):
+    user_model = get_user_model()
+    account = get_object_or_404(user_model, pk=user_id, is_staff=True)
+    if account == request.user:
+        messages.error(request, "The main administrator account cannot be disabled.")
+    elif account.is_superuser:
+        messages.error(request, "Superadministrator accounts cannot be disabled here.")
+    else:
+        account.is_active = not account.is_active
+        account.save(update_fields=["is_active"])
+        state = "activated" if account.is_active else "deactivated"
+        messages.success(request, f"{account.email} was {state}.")
+    return redirect("dashboard:staff_accounts")
 
 
 # ---------------------------------------------------------------------------
@@ -236,7 +348,7 @@ KANBAN_COLUMNS = [
 ]
 
 
-@staff_required
+@dashboard_permission_required("orders.view_order")
 def orders(request):
     status = request.GET.get("status", "all")
     query = request.GET.get("q", "").strip()
@@ -306,7 +418,7 @@ def orders(request):
     return render(request, "dashboard/orders.html", context)
 
 
-@staff_required
+@dashboard_permission_required("orders.view_order")
 def order_detail(request, order_id):
     order = get_object_or_404(queries.order_queryset(), pk=order_id)
     items = order.items.all()
@@ -341,7 +453,7 @@ def order_detail(request, order_id):
     return render(request, "dashboard/order_detail.html", context)
 
 
-@staff_required
+@dashboard_permission_required("orders.change_order")
 @require_POST
 def order_advance(request, order_id):
     """Advance an order one step along the fulfilment workflow."""
@@ -377,7 +489,7 @@ def order_advance(request, order_id):
 # ---------------------------------------------------------------------------
 
 
-@staff_required
+@dashboard_permission_required("catalogue.view_product")
 def products(request):
     status = request.GET.get("status", "all")
     query = request.GET.get("q", "").strip()
@@ -428,7 +540,7 @@ def products(request):
     return render(request, "dashboard/products/list.html", context)
 
 
-@staff_required
+@dashboard_permission_required("catalogue.view_product")
 def product_detail(request, product_id):
     product = get_object_or_404(queries.product_queryset(), pk=product_id)
 
@@ -479,7 +591,7 @@ def product_detail(request, product_id):
     return render(request, "dashboard/products/detail.html", context)
 
 
-@staff_required
+@dashboard_permission_required("catalogue.change_product")
 @require_POST
 def product_activate(request, product_id):
     product = get_object_or_404(Product, pk=product_id)
@@ -492,7 +604,7 @@ def product_activate(request, product_id):
     return redirect("dashboard:product_detail", product_id=product.pk)
 
 
-@staff_required
+@dashboard_permission_required("catalogue.delete_product")
 @require_POST
 def product_delete(request, product_id):
     product = get_object_or_404(Product, pk=product_id)
@@ -507,7 +619,7 @@ def product_delete(request, product_id):
     return redirect("dashboard:products")
 
 
-@staff_required
+@dashboard_permission_required("catalogue.change_product")
 @require_POST
 def product_image_primary(request, product_id, image_id):
     image = get_object_or_404(
@@ -522,7 +634,7 @@ def product_image_primary(request, product_id, image_id):
     return redirect("dashboard:product_edit", product_id=product_id, step="images")
 
 
-@staff_required
+@dashboard_permission_required("catalogue.change_product")
 @require_POST
 def product_image_delete(request, product_id, image_id):
     image = get_object_or_404(
@@ -542,7 +654,7 @@ def product_image_delete(request, product_id, image_id):
 # ---------------------------------------------------------------------------
 
 
-@staff_required
+@dashboard_permission_required("customers.view_customerprofile")
 def customers(request):
     query = request.GET.get("q", "").strip().lower()
     segment = request.GET.get("segment", "all")
@@ -593,7 +705,7 @@ def customers(request):
 # ---------------------------------------------------------------------------
 
 
-@staff_required
+@dashboard_permission_required("orders.view_order")
 def analytics(request):
     series = revenue_series(12)
     currency = Order.objects.values_list("currency", flat=True).first() or "KES"
@@ -705,7 +817,7 @@ def _step_url(product, step):
     )
 
 
-@staff_required
+@dashboard_permission_required("catalogue.add_product")
 def product_create(request):
     """Step 1 of the wizard — create the product record, then continue."""
     if request.method == "POST":
@@ -769,7 +881,7 @@ def _wizard_state(step, product):
     return out
 
 
-@staff_required
+@dashboard_permission_required("catalogue.change_product")
 def product_edit(request, product_id, step):
     """Steps 2\u20134 of the wizard, plus the done screen."""
     product = get_object_or_404(Product, pk=product_id)
@@ -1313,7 +1425,7 @@ def _remove_variant_image(request, product, variant):
         messages.success(request, f"Image removed from {variant.sku}.")
 
 
-@staff_required
+@dashboard_permission_required("catalogue.change_product")
 @require_POST
 def variant_image(request, product_id, variant_id):
     """Upload or replace the image for a variant."""
@@ -1323,7 +1435,7 @@ def variant_image(request, product_id, variant_id):
     return redirect(_step_url(product, "options"))
 
 
-@staff_required
+@dashboard_permission_required("catalogue.change_product")
 @require_POST
 def variant_image_remove(request, product_id, variant_id):
     """Remove the image stored against a variant."""

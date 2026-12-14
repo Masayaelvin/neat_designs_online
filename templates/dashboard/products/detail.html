@@ -11,11 +11,13 @@
     </a>
 
     <div class="row gap-8">
-      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'categories' %}">Categories</a>
-      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'images' %}">Images</a>
-      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'options' %}">Options &amp; stock</a>
+      {% if admin_user.is_superuser or perms.catalogue.change_product %}
+        <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'categories' %}">Categories</a>
+        <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'images' %}">Images</a>
+        <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:product_edit' product.id 'options' %}">Options &amp; stock</a>
+      {% endif %}
 
-      {% if can_activate %}
+      {% if can_activate and admin_user.is_superuser or can_activate and perms.catalogue.change_product %}
         <form method="post" action="{% url 'dashboard:product_activate' product.id %}" class="inline-form"
               data-confirm="Publish this product to the storefront? It needs at least one image."
               data-confirm-title="Publish product"
@@ -26,17 +28,19 @@
         </form>
       {% endif %}
 
-      <form method="post" action="{% url 'dashboard:product_delete' product.id %}" class="inline-form"
-            data-confirm="Delete “{{ product.name }}”? Its images and variants go with it. This cannot be undone."
-            data-confirm-title="Delete product"
-            data-confirm-label="Delete"
-            data-confirm-tone="danger">
-        {% csrf_token %}
-        <button class="btn btn--ghost btn--sm" type="submit" style="color:#b33b35">
-          {% include "dashboard/includes/icon.html" with name="trash" %}
-          Delete
-        </button>
-      </form>
+      {% if admin_user.is_superuser or perms.catalogue.delete_product %}
+        <form method="post" action="{% url 'dashboard:product_delete' product.id %}" class="inline-form"
+              data-confirm="Delete “{{ product.name }}”? Its images and variants go with it. This cannot be undone."
+              data-confirm-title="Delete product"
+              data-confirm-label="Delete"
+              data-confirm-tone="danger">
+          {% csrf_token %}
+          <button class="btn btn--ghost btn--sm" type="submit" style="color:#b33b35">
+            {% include "dashboard/includes/icon.html" with name="trash" %}
+            Delete
+          </button>
+        </form>
+      {% endif %}
     </div>
   </div>
 

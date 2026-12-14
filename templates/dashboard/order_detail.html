@@ -11,7 +11,7 @@
     </a>
 
     <div class="row gap-8">
-      {% if next_status %}
+      {% if next_status and admin_user.is_superuser or next_status and perms.orders.change_order %}
         <form method="post" action="{% url 'dashboard:order_advance' order.id %}" class="inline-form"
               data-confirm="Move this order to “{{ next_label }}”?"
               data-confirm-title="Advance order"

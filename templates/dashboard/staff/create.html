@@ -1,0 +1,58 @@
+{% extends "dashboard/base.html" %}
+
+{% block content %}
+<section class="dash-section">
+  <div class="dash-section__head">
+    <div>
+      <h2>Create staff account</h2>
+      <p>Assign only the functions this staff member needs.</p>
+    </div>
+  </div>
+
+  <div class="data-card form-card">
+    <form method="post" class="admin-staff-form">
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <div class="form-errors">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="form-grid">
+        <div class="form-field">
+          <label for="{{ form.email.id_for_label }}">Email</label>
+          {{ form.email }} {{ form.email.errors }}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.first_name.id_for_label }}">First name</label>
+          {{ form.first_name }} {{ form.first_name.errors }}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.last_name.id_for_label }}">Last name</label>
+          {{ form.last_name }} {{ form.last_name.errors }}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.password1.id_for_label }}">Temporary password</label>
+          {{ form.password1 }} {{ form.password1.errors }}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.password2.id_for_label }}">Confirm password</label>
+          {{ form.password2 }} {{ form.password2.errors }}
+        </div>
+      </div>
+
+      <fieldset class="permission-fieldset">
+        <legend>Dashboard permissions</legend>
+        <label>{{ form.manage_orders }} Manage and advance orders</label>
+        <label>{{ form.manage_products }} Manage catalogue products and images</label>
+        <label>{{ form.view_customers }} View customer records</label>
+        <label>{{ form.view_analytics }} View analytics</label>
+      </fieldset>
+
+      <div class="form-actions">
+        <a href="{% url 'dashboard:staff_accounts' %}" class="btn btn--ghost">Cancel</a>
+        <button type="submit" class="btn btn--primary">Create staff account</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

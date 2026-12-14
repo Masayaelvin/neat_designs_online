@@ -21,10 +21,12 @@
             {% endfor %}
           </select>
         </form>
-        <a class="btn btn--primary btn--sm" href="{% url 'dashboard:product_create' %}">
-          {% include "dashboard/includes/icon.html" with name="plus" %}
-          Add product
-        </a>
+        {% if admin_user.is_superuser or perms.catalogue.add_product %}
+          <a class="btn btn--primary btn--sm" href="{% url 'dashboard:product_create' %}">
+            {% include "dashboard/includes/icon.html" with name="plus" %}
+            Add product
+          </a>
+        {% endif %}
       </div>
     </div>
 

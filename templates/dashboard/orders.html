@@ -76,7 +76,8 @@
                   <a class="mini-btn" title="View" href="{% url 'dashboard:order_detail' row.order.id %}">
                     {% include "dashboard/includes/icon.html" with name="eye" %}
                   </a>
-                  {% if row.order.status == "paid" or row.order.status == "processing" or row.order.status == "dispatched" %}
+                  {% if admin_user.is_superuser or perms.orders.change_order %}
+                    {% if row.order.status == "paid" or row.order.status == "processing" or row.order.status == "dispatched" %}
                     <form method="post" action="{% url 'dashboard:order_advance' row.order.id %}" class="inline-form"
                           data-confirm="Advance this order to the next fulfilment stage?"
                           data-confirm-title="Advance order"
@@ -88,13 +89,10 @@
                         {% include "dashboard/includes/icon.html" with name="arrow-right" %}
                       </button>
                     </form>
-                  {% else %}
+                    {% else %}
                     <button class="mini-btn" type="button" disabled title="No next stage">{% include "dashboard/includes/icon.html" with name="arrow-right" %}</button>
+                    {% endif %}
                   {% endif %}
-                  <button class="mini-btn mini-btn--danger" type="button" disabled
-                          title="Cancelling orders is not wired to the backend yet">
-                    {% include "dashboard/includes/icon.html" with name="x" %}
-                  </button>
                 </div>
               </td>
             </tr>

@@ -38,10 +38,12 @@
       {% include "dashboard/includes/icon.html" with name="store" %}
       View storefront
     </a>
-    <a class="side__item" href="{% url 'admin:index' %}">
-      {% include "dashboard/includes/icon.html" with name="cog" %}
-      Django admin
-    </a>
+    {% if admin_user.is_superuser %}
+      <a class="side__item" href="{% url 'dashboard:staff_accounts' %}">
+        {% include "dashboard/includes/icon.html" with name="users" %}
+        Staff accounts
+      </a>
+    {% endif %}
   </nav>
 
   <div class="side__foot">
@@ -51,9 +53,12 @@
         <b>{{ admin_user.name|truncatechars:22 }}</b>
         <span>{{ admin_user.role }}</span>
       </div>
-      <a href="{% url 'account_logout' %}" class="side__logout" title="Sign out" aria-label="Sign out">
-        {% include "dashboard/includes/icon.html" with name="logout" %}
-      </a>
+      <form method="post" action="{% url 'dashboard:logout' %}" class="side__logout-form">
+        {% csrf_token %}
+        <button type="submit" class="side__logout" title="Sign out" aria-label="Sign out">
+          {% include "dashboard/includes/icon.html" with name="logout" %}
+        </button>
+      </form>
     </div>
   </div>
 </aside>

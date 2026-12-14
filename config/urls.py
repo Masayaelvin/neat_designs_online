@@ -14,19 +14,16 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
-from django.contrib import admin
 from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
 # from config.views import home 
 
 urlpatterns = [
-    # Staff dashboard. Declared before the storefront include so
-    # /dashboard/ is never swallowed by the catch-all storefront routes.
-    path("dashboard/", include("apps.dashboard.urls")),
+    # Custom admin replacement. Django's admin site is intentionally not routed.
+    path("admin/", include("apps.dashboard.urls")),
     path("checkout/", include("apps.orders.urls")),
     path("", include("apps.storefront.urls")),  # Include the storefront app urls
-    path('admin/', admin.site.urls),
     path('accounts/', include('allauth.urls')),  # Include the auth urls
     path('customers/', include('apps.customers.urls')),  # Include the customers app urls
     path('cart/', include('apps.cart.urls')),  # Include the cart app urls

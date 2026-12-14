@@ -1,0 +1,46 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin login | Neat Designs</title>
+  <link rel="stylesheet" href="{% static 'css/core.css' %}">
+  <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'css/admin_dash.css' %}">
+</head>
+<body class="dash admin-login-page">
+  <main class="admin-login-card">
+    <div class="admin-login-brand">
+      <img src="{% static 'img/brand/logo-mark.png' %}" alt="Neat Designs" width="84" height="120">
+      <h1>Neat Designs Admin</h1>
+      <p>Authorised personnel only</p>
+    </div>
+
+    <form method="post" class="admin-login-form">
+      {% csrf_token %}
+      {% if next %}
+        <input type="hidden" name="next" value="{{ next }}">
+      {% endif %}
+
+      {% if form.non_field_errors %}
+        <div class="admin-login-error">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <label for="{{ form.username.id_for_label }}">Email address</label>
+      {{ form.username }}
+      {% for error in form.username.errors %}
+        <small class="admin-login-error">{{ error }}</small>
+      {% endfor %}
+
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+      {% for error in form.password.errors %}
+        <small class="admin-login-error">{{ error }}</small>
+      {% endfor %}
+
+      <button type="submit" class="btn btn--primary admin-login-button">Sign in to dashboard</button>
+    </form>
+  </main>
+</body>
+</html>
