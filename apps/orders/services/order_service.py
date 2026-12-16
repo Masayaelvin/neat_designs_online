@@ -202,23 +202,31 @@ def create_order_from_cart(
     courier_fee = Decimal("0.00")
     handling_fee = Decimal("0.00")
 
-    if delivery_method == DeliveryMethod.PARCELGRID:
-        try:
-            destination = CourierDestination.objects.select_related(
-                "courier",
-            ).get(
-                pk=destination_id,
+    if delivery_method in (
+        DeliveryMethod.COURIER_DELIVERY,
+        DeliveryMethod.PARCELGRID,
+    ):
+        destination_query = CourierDestination.objects.select_related(
+            "courier",
+        ).filter(
+            pk=destination_id,
+            courier__is_active=True,
+            is_active=True,
+        )
+        if delivery_method == DeliveryMethod.PARCELGRID:
+            destination_query = destination_query.filter(
                 courier__slug="parcelgrid",
-                courier__is_active=True,
-                is_active=True,
             )
+
+        try:
+            destination = destination_query.get()
         except (
             CourierDestination.DoesNotExist,
             ValueError,
             ValidationError,
         ) as exc:
             raise ValidationError(
-                "Please select a valid ParcelGrid destination."
+                "Please select a valid delivery destination."
             ) from exc
 
         # Reuse the delivery service to validate and calculate the fee.

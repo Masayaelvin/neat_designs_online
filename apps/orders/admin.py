@@ -241,8 +241,9 @@ class OrderAdmin(admin.ModelAdmin):
 
     @admin.display(description="Delivery details")
     def delivery_summary(self, obj):
-        if obj.delivery_method == "parcelgrid":
+        if obj.delivery_method in ("parcelgrid", "courier_delivery"):
             return (
+                f"{obj.courier_name}: "
                 f"{obj.destination_name or 'Station not recorded'} — "
                 f"{obj.delivery_town}, {obj.delivery_county}"
             )

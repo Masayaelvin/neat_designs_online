@@ -95,7 +95,7 @@
       <div class="panel__head"><div><h3>Delivery</h3><p>Where it is going</p></div></div>
       <div class="panel__body">
         <dl class="kv">
-          <dt>Method</dt><dd>{{ order.get_delivery_method_display }}</dd>
+          <dt>Method</dt><dd>{% if order.delivery_method == "courier_delivery" %}{{ order.courier_name }} delivery{% else %}{{ order.get_delivery_method_display }}{% endif %}</dd>
           <dt>Recipient</dt><dd>{{ order.recipient_name|default:order.customer_name|default:"—" }}</dd>
           <dt>Phone</dt><dd>{{ order.recipient_phone|default:order.customer_phone|default:"—" }}</dd>
           {% if order.courier_name %}<dt>Courier</dt><dd>{{ order.courier_name }}</dd>{% endif %}

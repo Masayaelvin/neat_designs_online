@@ -1,8 +1,7 @@
-"""Forms used by the staff product creation flow.
+"""Forms used by the staff dashboard.
 
-These forms only validate and normalise input. All persistence is
-delegated to the existing catalogue services so the business rules
-(image limits, category rules, variant combinations) stay in one place.
+Product forms validate inputs before delegating persistence to catalogue
+services. Delivery forms validate courier and destination records.
 """
 
 from decimal import Decimal
@@ -19,6 +18,7 @@ from apps.catalogue.models import (
     ProductOptionValue,
     ProductVariant,
 )
+from apps.delivery.models import Courier, CourierDestination
 
 
 class ProductDetailsForm(forms.ModelForm):
@@ -96,6 +96,107 @@ class ProductDetailsForm(forms.ModelForm):
         if price < 0:
             raise forms.ValidationError("The base price cannot be negative.")
         return price
+
+
+class CourierForm(forms.ModelForm):
+    """Create a courier service and derive its unique slug from its name."""
+
+    class Meta:
+        model = Courier
+        fields = ("name", "description", "is_active")
+        widgets = {
+            "name": forms.TextInput(
+                attrs={
+                    "class": "input",
+                    "placeholder": "e.g. ParcelGrid",
+                    "autocomplete": "off",
+                }
+            ),
+            "description": forms.Textarea(
+                attrs={
+                    "class": "input input--area",
+                    "rows": 3,
+                    "placeholder": "Optional notes about this delivery service.",
+                }
+            ),
+        }
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        slug = slugify(name)
+
+        if not slug:
+            raise forms.ValidationError(
+                "Use a name that can be converted into a service identifier."
+            )
+        if Courier.objects.filter(name__iexact=name).exists():
+            raise forms.ValidationError("A service with this name already exists.")
+        if Courier.objects.filter(slug=slug).exists():
+            raise forms.ValidationError(
+                "A service with this name or identifier already exists."
+            )
+
+        return name
+
+
+class CourierDestinationForm(forms.ModelForm):
+    """Add a courier collection point and its customer-facing fee components."""
+
+    class Meta:
+        model = CourierDestination
+        fields = (
+            "courier",
+            "county",
+            "town",
+            "destination_name",
+            "destination_address",
+            "courier_fee",
+            "handling_fee",
+            "estimated_delivery_days",
+            "display_order",
+            "is_active",
+        )
+        widgets = {
+            "courier": forms.Select(attrs={"class": "select"}),
+            "county": forms.TextInput(
+                attrs={"class": "input", "placeholder": "e.g. Nairobi"}
+            ),
+            "town": forms.TextInput(
+                attrs={"class": "input", "placeholder": "e.g. Westlands"}
+            ),
+            "destination_name": forms.TextInput(
+                attrs={
+                    "class": "input",
+                    "placeholder": "e.g. ParcelGrid Westlands office",
+                }
+            ),
+            "destination_address": forms.TextInput(
+                attrs={
+                    "class": "input",
+                    "placeholder": "Street address or collection directions",
+                }
+            ),
+            "courier_fee": forms.NumberInput(
+                attrs={"class": "input", "min": "0", "step": "0.01"}
+            ),
+            "handling_fee": forms.NumberInput(
+                attrs={"class": "input", "min": "0", "step": "0.01"}
+            ),
+            "estimated_delivery_days": forms.NumberInput(
+                attrs={"class": "input", "min": "0"}
+            ),
+            "display_order": forms.NumberInput(
+                attrs={"class": "input", "min": "0"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["courier"].queryset = Courier.objects.order_by("name")
+        self.fields["courier"].empty_label = "Choose a delivery service"
+        self.fields["courier_fee"].min_value = 0
+        self.fields["handling_fee"].min_value = 0
+        self.fields["estimated_delivery_days"].required = False
 
 
 class OptionValueChoiceForm(forms.Form):

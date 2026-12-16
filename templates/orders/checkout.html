@@ -189,33 +189,35 @@
 
                             <div class="checkout-delivery-options">
 
+                                {% for courier in courier_options %}
                                 <label class="checkout-delivery-option">
                                     <input
                                         type="radio"
-                                        name="delivery_method"
-                                        value="{{ parcelgrid_method }}"
-                                        {% if selected_method == parcelgrid_method %}
-                                            checked
-                                        {% endif %}
+                                        name="delivery_option"
+                                        value="{{ courier.choice }}"
+                                        data-courier-id="{{ courier.courier_id }}"
+                                        {% if selected_delivery_option == courier.choice %}checked{% endif %}
+                                        {% if not courier.available %}disabled{% endif %}
                                     >
 
                                     <span class="delivery-option-content">
-                                        <strong>ParcelGrid delivery</strong>
+                                        <strong>{{ courier.name }}</strong>
                                         <span>
-                                            Collect your parcel from a selected
-                                            ParcelGrid destination.
+                                            {{ courier.description }}
                                         </span>
+                                        {% if not courier.available %}
+                                            <span class="checkout-item-error">No active destinations are configured for this service.</span>
+                                        {% endif %}
                                     </span>
                                 </label>
+                                {% endfor %}
 
                                 <label class="checkout-delivery-option">
                                     <input
                                         type="radio"
-                                        name="delivery_method"
+                                        name="delivery_option"
                                         value="{{ collection_method }}"
-                                        {% if selected_method == collection_method %}
-                                            checked
-                                        {% endif %}
+                                        {% if selected_delivery_option == collection_method %}checked{% endif %}
                                     >
 
                                     <span class="delivery-option-content">
@@ -230,52 +232,60 @@
                             </div>
                         </div>
 
-                        <div class="checkout-card">
+                        <div
+                            class="checkout-card"
+                            id="deliveryDestinationStep"
+                            {% if not selected_courier_id %}hidden{% endif %}
+                        >
                             <div class="checkout-card-heading">
                                 <span class="checkout-step">04</span>
                                 <div>
-                                    <h2>ParcelGrid Destination</h2>
+                                    <h2>Delivery Destination</h2>
                                     <p>
-                                        Select the station where you want to
-                                        collect your parcel.
+                                        Choose a location served by your selected
+                                        delivery service.
                                     </p>
                                 </div>
                             </div>
 
-                            <div class="checkout-field">
-                                <label for="destination_id">
-                                    Available destinations
-                                </label>
-
-                                <select
-                                    name="destination_id"
-                                    id="destination_id"
+                            {% for courier in courier_options %}
+                                <div
+                                    data-destination-group="{{ courier.courier_id }}"
+                                    {% if selected_courier_id != courier.courier_id %}hidden{% endif %}
                                 >
-                                    <option value="">
-                                        Choose a ParcelGrid destination
-                                    </option>
-
-                                    {% for destination in destinations %}
-                                        <option
-                                            value="{{ destination.pk }}"
-                                            {% if destination == selected_destination %}
-                                                selected
-                                            {% endif %}
-                                        >
-                                            {{ destination.destination_name }} -
-                                            {{ destination.town }},
-                                            {{ destination.county }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-
-                            {% if not destinations %}
-                                <p class="checkout-item-error">
-                                    No ParcelGrid destinations are currently
-                                    configured. Please contact us for assistance.
-                                </p>
-                            {% endif %}
+                                    {% if courier.destinations %}
+                                        <div class="checkout-field">
+                                            <label for="destination_{{ courier.courier_id }}">
+                                                {{ courier.name }} locations
+                                            </label>
+                                            <select
+                                                name="destination_id"
+                                                id="destination_{{ courier.courier_id }}"
+                                                {% if selected_courier_id != courier.courier_id %}disabled{% else %}required{% endif %}
+                                            >
+                                                <option value="">Choose a destination</option>
+                                                {% for destination in courier.destinations %}
+                                                    <option
+                                                        value="{{ destination.pk }}"
+                                                        {% if selected_destination == destination %}selected{% endif %}
+                                                    >
+                                                        {{ destination.destination_name }} —
+                                                        {{ destination.town }}, {{ destination.county }}
+                                                        · KSh {{ destination.customer_delivery_fee|floatformat:2 }}
+                                                        {% if destination.estimated_delivery_days %}
+                                                            · {{ destination.estimated_delivery_days }} day{{ destination.estimated_delivery_days|pluralize }}
+                                                        {% endif %}
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    {% else %}
+                                        <p class="checkout-item-error">
+                                            No active destinations are available for {{ courier.name }}.
+                                        </p>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
                         </div>
 
                         <input
@@ -335,8 +345,8 @@
 
                                 <input
                                     type="hidden"
-                                    name="delivery_method"
-                                    value="{{ selected_method }}"
+                                    name="delivery_option"
+                                    value="{{ selected_delivery_option }}"
                                 >
 
                                 {% if selected_destination %}
@@ -384,4 +394,46 @@
 
     </div>
 </section>
-{% endblock %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+  (() => {
+    const deliveryOptions = document.querySelectorAll(
+      'input[name="delivery_option"]'
+    );
+    const destinationStep = document.getElementById("deliveryDestinationStep");
+    const destinationGroups = document.querySelectorAll(
+      "[data-destination-group]"
+    );
+
+    if (!destinationStep) return;
+
+    const updateDestinationStep = (clearInactive) => {
+      const selectedOption = document.querySelector(
+        'input[name="delivery_option"]:checked'
+      );
+      const selectedCourierId = selectedOption?.dataset.courierId;
+      destinationStep.hidden = !selectedCourierId;
+
+      destinationGroups.forEach((group) => {
+        const isSelected = group.dataset.destinationGroup === selectedCourierId;
+        group.hidden = !isSelected;
+
+        const select = group.querySelector("select");
+        if (select) {
+          select.disabled = !isSelected;
+          select.required = isSelected;
+          if (!isSelected && clearInactive) select.value = "";
+        }
+      });
+    };
+
+    deliveryOptions.forEach((option) => {
+      option.addEventListener("change", () => updateDestinationStep(true));
+    });
+    updateDestinationStep(false);
+  })();
+</script>
+{% endblock %}

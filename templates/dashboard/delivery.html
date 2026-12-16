@@ -1,0 +1,234 @@
+{% extends "dashboard/base.html" %}
+
+{% block content %}
+<section class="dash-section">
+  <div class="dash-section__head">
+    <div>
+      <h2>Delivery options</h2>
+      <p>These settings use the courier and destination records used during checkout.</p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    {% for method in delivery_methods %}
+      <article class="chart-card">
+        <div class="chart-card__head">
+          <div>
+            <h3>{{ method.name }}</h3>
+            <p>{{ method.description }}</p>
+          </div>
+          {% if method.enabled %}
+            <span class="badge badge--success">Available</span>
+          {% else %}
+            <span class="badge badge--neutral">Unavailable</span>
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+
+  <div class="grid-2">
+    <article class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Delivery services</h3>
+          <p>Active services with active destinations are offered at checkout.</p>
+        </div>
+      </div>
+
+      <div class="chart-card__body">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Service</th><th>Status</th><th>Destinations</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              {% for courier in couriers %}
+                <tr>
+                  <td>
+                    <b>{{ courier.name }}</b>
+                    {% if courier.description %}<div class="muted">{{ courier.description }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {% if courier.is_active %}
+                      <span class="badge badge--success">Active</span>
+                    {% else %}
+                      <span class="badge badge--neutral">Inactive</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ courier.destinations.count }}</td>
+                  <td>
+                    {% if can_change_courier %}
+                      <form method="post" action="{% url 'dashboard:delivery_service_toggle' courier.pk %}">
+                        {% csrf_token %}
+                        <button class="mini-btn" type="submit">{% if courier.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                      </form>
+                    {% else %}
+                      <span class="muted">—</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4">No delivery services have been added.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% if can_add_courier %}
+        <form method="post" action="{% url 'dashboard:delivery_service_create' %}" class="chart-card__body">
+          {% csrf_token %}
+          {% if courier_form.non_field_errors %}<div class="field__error">{{ courier_form.non_field_errors|join:" " }}</div>{% endif %}
+          <div class="form-grid">
+            <div class="field span-2">
+              <label class="field__label" for="{{ courier_form.name.id_for_label }}">Service name</label>
+              {{ courier_form.name }}
+              {% if courier_form.name.errors %}<span class="field__error">{{ courier_form.name.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field span-2">
+              <label class="field__label" for="{{ courier_form.description.id_for_label }}">Description</label>
+              {{ courier_form.description }}
+              {% if courier_form.description.errors %}<span class="field__error">{{ courier_form.description.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field span-2">
+              <label class="switch">
+                {{ courier_form.is_active }}
+                <span class="switch__track"></span>
+                <span>Make this service active</span>
+              </label>
+              {% if courier_form.is_active.errors %}<span class="field__error">{{ courier_form.is_active.errors|join:" " }}</span>{% endif %}
+            </div>
+          </div>
+          <button class="btn btn--primary btn--sm" type="submit">Add delivery service</button>
+        </form>
+      {% endif %}
+    </article>
+
+    <article class="chart-card">
+      <div class="chart-card__head">
+        <div>
+          <h3>Add a destination</h3>
+          <p>Set the destination, location, delivery estimate, and fee components.</p>
+        </div>
+      </div>
+
+      {% if can_add_destination %}
+        <form method="post" action="{% url 'dashboard:delivery_destination_create' %}" class="chart-card__body">
+          {% csrf_token %}
+          {% if destination_form.non_field_errors %}<div class="field__error">{{ destination_form.non_field_errors|join:" " }}</div>{% endif %}
+          <div class="form-grid">
+            <div class="field span-2">
+              <label class="field__label" for="{{ destination_form.courier.id_for_label }}">Delivery service</label>
+              {{ destination_form.courier }}
+              {% if destination_form.courier.errors %}<span class="field__error">{{ destination_form.courier.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label class="field__label" for="{{ destination_form.county.id_for_label }}">County</label>
+              {{ destination_form.county }}
+              {% if destination_form.county.errors %}<span class="field__error">{{ destination_form.county.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label class="field__label" for="{{ destination_form.town.id_for_label }}">Town</label>
+              {{ destination_form.town }}
+              {% if destination_form.town.errors %}<span class="field__error">{{ destination_form.town.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field span-2">
+              <label class="field__label" for="{{ destination_form.destination_name.id_for_label }}">Destination name</label>
+              {{ destination_form.destination_name }}
+              {% if destination_form.destination_name.errors %}<span class="field__error">{{ destination_form.destination_name.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field span-2">
+              <label class="field__label" for="{{ destination_form.destination_address.id_for_label }}">Address or collection directions</label>
+              {{ destination_form.destination_address }}
+              {% if destination_form.destination_address.errors %}<span class="field__error">{{ destination_form.destination_address.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label class="field__label" for="{{ destination_form.courier_fee.id_for_label }}">Courier fee (KSh)</label>
+              {{ destination_form.courier_fee }}
+              {% if destination_form.courier_fee.errors %}<span class="field__error">{{ destination_form.courier_fee.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label class="field__label" for="{{ destination_form.handling_fee.id_for_label }}">Handling fee (KSh)</label>
+              {{ destination_form.handling_fee }}
+              {% if destination_form.handling_fee.errors %}<span class="field__error">{{ destination_form.handling_fee.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label class="field__label" for="{{ destination_form.estimated_delivery_days.id_for_label }}">Estimated days</label>
+              {{ destination_form.estimated_delivery_days }}
+              {% if destination_form.estimated_delivery_days.errors %}<span class="field__error">{{ destination_form.estimated_delivery_days.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field">
+              <label class="field__label" for="{{ destination_form.display_order.id_for_label }}">Display order</label>
+              {{ destination_form.display_order }}
+              {% if destination_form.display_order.errors %}<span class="field__error">{{ destination_form.display_order.errors|join:" " }}</span>{% endif %}
+            </div>
+            <div class="field span-2">
+              <label class="switch">
+                {{ destination_form.is_active }}
+                <span class="switch__track"></span>
+                <span>Make this destination available</span>
+              </label>
+              {% if destination_form.is_active.errors %}<span class="field__error">{{ destination_form.is_active.errors|join:" " }}</span>{% endif %}
+            </div>
+          </div>
+          <button class="btn btn--primary btn--sm" type="submit">Add destination</button>
+        </form>
+      {% else %}
+        <div class="chart-card__body">
+          <p class="muted">You do not have permission to add delivery destinations.</p>
+        </div>
+      {% endif %}
+    </article>
+  </div>
+
+  <article class="chart-card" style="margin-top:18px">
+    <div class="chart-card__head">
+      <div>
+        <h3>Delivery destinations</h3>
+        <p>Customer delivery fees are calculated as courier fee plus handling fee.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Destination</th><th>Service</th><th>Location</th><th>Customer fee</th><th>Estimate</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          {% for destination in destinations %}
+            <tr>
+              <td>
+                <b>{{ destination.destination_name }}</b>
+                {% if destination.destination_address %}<div class="muted">{{ destination.destination_address }}</div>{% endif %}
+              </td>
+              <td>{{ destination.courier.name }}</td>
+              <td>{{ destination.town }}, {{ destination.county }}</td>
+              <td>KSh {{ destination.customer_delivery_fee|floatformat:2 }}</td>
+              <td>{% if destination.estimated_delivery_days %}{{ destination.estimated_delivery_days }} day{{ destination.estimated_delivery_days|pluralize }}{% else %}—{% endif %}</td>
+              <td>
+                {% if destination.is_active and destination.courier.is_active %}
+                  <span class="badge badge--success">Active</span>
+                {% else %}
+                  <span class="badge badge--neutral">Unavailable</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if can_change_destination %}
+                  <form method="post" action="{% url 'dashboard:delivery_destination_toggle' destination.pk %}">
+                    {% csrf_token %}
+                    <button class="mini-btn" type="submit">{% if destination.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                  </form>
+                {% else %}
+                  <span class="muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7">No delivery destinations have been added.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+{% endblock %}

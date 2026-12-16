@@ -1,8 +1,7 @@
 """The staff dashboard — built on the Neat Designs admin UI.
 
-Views are read-only except for the two order actions that delegate to
-the existing fulfilment service, and the product creation flow that
-delegates to the existing catalogue services.
+Writes delegate to the existing order and catalogue services, while
+dashboard-managed configuration such as delivery services uses model forms.
 """
 
 import json
@@ -42,6 +41,9 @@ from apps.catalogue.services.product_image_service import (
 )
 from apps.catalogue.services.product_service import activate_product, delete_product
 from apps.catalogue.services.variant_service import create_product_variant
+from apps.delivery.choices import DeliveryMethod
+from apps.delivery.models import Courier, CourierDestination
+from apps.delivery.services.delivery_service import get_delivery_options
 from apps.orders.choices import OrderStatus
 from apps.orders.models import Order
 from apps.orders.services.fulfilment_service import transition_order_status
@@ -51,6 +53,8 @@ from .forms import (
     NewOptionForm,
     NewOptionValueForm,
     OptionValueChoiceForm,
+    CourierDestinationForm,
+    CourierForm,
     ProductDetailsForm,
     StaffAccountForm,
     VariantRowForm,
@@ -90,6 +94,7 @@ NAV = [
             ("orders", "Orders", "orders", "bag"),
             ("products", "Products", "products", "bag2"),
             ("customers", "Customers", "customers", "users"),
+            ("delivery", "Delivery", "delivery", "store"),
         ],
     ),
     ("Growth", [("analytics", "Analytics", "analytics", "bars")]),
@@ -112,6 +117,8 @@ def shell_context(request, *, active, title, subtitle):
                 visible = user.has_perm("catalogue.view_product")
             elif key == "customers":
                 visible = user.has_perm("customers.view_customerprofile")
+            elif key == "delivery":
+                visible = user.has_perm("delivery.view_courier")
             elif key == "analytics":
                 visible = user.has_perm("orders.view_order")
             else:
@@ -896,6 +903,138 @@ def product_edit(request, product_id, step):
     if step == "options":
         return _options_step(request, product)
     return _done_step(request, product)
+
+
+# --- Delivery services and destinations ----------------------------------
+
+
+def _render_delivery_management(
+    request,
+    *,
+    courier_form=None,
+    destination_form=None,
+):
+    couriers = Courier.objects.prefetch_related("destinations").order_by("name")
+    delivery_methods = []
+    for option in get_delivery_options():
+        if option["code"] == DeliveryMethod.COURIER_DELIVERY:
+            destination_count = len(option["destinations"])
+            description = (
+                f"{destination_count} active destination(s) configured."
+                if destination_count
+                else "Add an active destination to offer this service at checkout."
+            )
+            enabled = option["available"]
+        elif option["code"] == DeliveryMethod.SHOP_COLLECTION:
+            description = "Customers can collect directly from the shop at no charge."
+            enabled = True
+        else:
+            description = (
+                "Listed in delivery settings, but not currently available at checkout."
+            )
+            enabled = False
+
+        delivery_methods.append(
+            {
+                **option,
+                "description": description,
+                "enabled": enabled,
+            }
+        )
+
+    context = shell_context(
+        request,
+        active="delivery",
+        title="Delivery",
+        subtitle="Manage delivery services, destinations, and customer-facing fees.",
+    )
+    context.update(
+        {
+            "delivery_methods": delivery_methods,
+            "couriers": couriers,
+            "destinations": CourierDestination.objects.select_related(
+                "courier"
+            ).order_by("courier__name", "display_order", "county", "town"),
+            "courier_form": (
+                courier_form if courier_form is not None else CourierForm()
+            ),
+            "destination_form": (
+                destination_form
+                if destination_form is not None
+                else CourierDestinationForm()
+            ),
+            "can_add_courier": request.user.is_superuser
+            or request.user.has_perm("delivery.add_courier"),
+            "can_change_courier": request.user.is_superuser
+            or request.user.has_perm("delivery.change_courier"),
+            "can_add_destination": request.user.is_superuser
+            or request.user.has_perm("delivery.add_courierdestination"),
+            "can_change_destination": request.user.is_superuser
+            or request.user.has_perm("delivery.change_courierdestination"),
+        }
+    )
+    return render(request, "dashboard/delivery.html", context)
+
+
+@dashboard_permission_required("delivery.view_courier")
+def delivery_management(request):
+    return _render_delivery_management(request)
+
+
+@dashboard_permission_required("delivery.view_courier", "delivery.add_courier")
+@require_POST
+def delivery_service_create(request):
+    form = CourierForm(request.POST)
+    if form.is_valid():
+        courier = form.save()
+        messages.success(request, f"{courier.name} was added as a delivery service.")
+        return redirect("dashboard:delivery")
+    return _render_delivery_management(request, courier_form=form)
+
+
+@dashboard_permission_required("delivery.change_courier")
+@require_POST
+def delivery_service_toggle(request, courier_id):
+    courier = get_object_or_404(Courier, pk=courier_id)
+    courier.is_active = not courier.is_active
+    courier.save(update_fields=("is_active", "updated_at"))
+    status = "activated" if courier.is_active else "deactivated"
+    messages.success(request, f"{courier.name} was {status}.")
+    return redirect("dashboard:delivery")
+
+
+@dashboard_permission_required(
+    "delivery.view_courier",
+    "delivery.add_courierdestination",
+)
+@require_POST
+def delivery_destination_create(request):
+    form = CourierDestinationForm(request.POST)
+    if form.is_valid():
+        destination = form.save()
+        messages.success(
+            request,
+            f"{destination.destination_name} was added to {destination.courier.name}.",
+        )
+        return redirect("dashboard:delivery")
+    return _render_delivery_management(request, destination_form=form)
+
+
+@dashboard_permission_required("delivery.change_courierdestination")
+@require_POST
+def delivery_destination_toggle(request, destination_id):
+    destination = get_object_or_404(
+        CourierDestination.objects.select_related("courier"),
+        pk=destination_id,
+    )
+    destination.is_active = not destination.is_active
+    destination.save(update_fields=("is_active", "updated_at"))
+    status = "activated" if destination.is_active else "deactivated"
+    messages.success(
+        request,
+        f"{destination.destination_name} was {status}.",
+    )
+    return redirect("dashboard:delivery")
 
 
 # --- Step 2: categories ----------------------------------------------------

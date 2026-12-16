@@ -57,8 +57,8 @@
                 {{ order.get_delivery_method_display }}
             </p>
 
-            {% if order.delivery_method == "parcelgrid" %}
-                <h3>ParcelGrid collection station</h3>
+            {% if order.delivery_method == "parcelgrid" or order.delivery_method == "courier_delivery" %}
+                <h3>Courier collection destination</h3>
 
                 <p>{{ order.courier_name }}</p>
                 <p><strong>{{ order.destination_name }}</strong></p>

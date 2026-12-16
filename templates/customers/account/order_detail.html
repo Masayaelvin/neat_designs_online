@@ -51,7 +51,13 @@
 
         <div class="account-information-row">
             <span>Delivery method</span>
-            <strong>{{ order.get_delivery_method_display }}</strong>
+            <strong>
+                {% if order.delivery_method == "courier_delivery" %}
+                    {{ order.courier_name }} delivery
+                {% else %}
+                    {{ order.get_delivery_method_display }}
+                {% endif %}
+            </strong>
         </div>
     </div>
 
@@ -116,7 +122,7 @@
             </strong>
         </div>
 
-        {% if order.delivery_method == "parcelgrid" %}
+        {% if order.delivery_method == "parcelgrid" or order.delivery_method == "courier_delivery" %}
             <div class="account-information-row">
                 <span>Courier</span>
                 <strong>{{ order.courier_name }}</strong>

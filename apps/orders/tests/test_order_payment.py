@@ -10,6 +10,7 @@ from apps.cart.models import Cart, CartItem
 from apps.catalogue.models import Product, ProductVariant
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
+from apps.delivery.models import Courier, CourierDestination
 from apps.orders.choices import OrderStatus
 from apps.orders.services import create_order_from_cart
 from apps.orders.services.expiration_service import (
@@ -95,6 +96,87 @@ class CreateOrderFromCartTests(TestCase):
 
         self.assertEqual(Order.objects.count(), 1)
         self.assertEqual(order.items.count(), 1)
+
+    def test_creates_order_using_any_active_courier_destination(self):
+        courier = Courier.objects.create(name="Swift Courier")
+        destination = CourierDestination.objects.create(
+            courier=courier,
+            county="Kiambu",
+            town="Ruiru",
+            destination_name="Ruiru office",
+            courier_fee=Decimal("90.00"),
+            handling_fee=Decimal("25.00"),
+        )
+
+        order = create_order_from_cart(
+            user=self.user,
+            address_id=self.address.pk,
+            delivery_method=DeliveryMethod.COURIER_DELIVERY,
+            destination_id=destination.pk,
+        )
+
+        self.assertEqual(order.delivery_method, DeliveryMethod.COURIER_DELIVERY)
+        self.assertEqual(order.courier_name, courier.name)
+        self.assertEqual(order.destination_name, destination.destination_name)
+        self.assertEqual(order.delivery_fee, Decimal("115.00"))
+
+    def test_checkout_lists_active_couriers_and_requires_a_choice(self):
+        courier = Courier.objects.create(name="Swift Courier")
+        destination = CourierDestination.objects.create(
+            courier=courier,
+            county="Kiambu",
+            town="Ruiru",
+            destination_name="Ruiru office",
+            courier_fee=Decimal("90.00"),
+            handling_fee=Decimal("25.00"),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(reverse("orders:checkout"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_delivery_option"], "")
+        self.assertEqual(response.context["courier_options"][0]["name"], courier.name)
+        self.assertRegex(
+            response.content.decode(),
+            r'id="deliveryDestinationStep"\s+hidden',
+        )
+
+        response = self.client.post(
+            reverse("orders:checkout"),
+            {
+                "action": "estimate",
+                "address_id": str(self.address.pk),
+                "delivery_option": f"courier:{courier.pk}",
+                "destination_id": str(destination.pk),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_courier_id"], str(courier.pk))
+        self.assertEqual(response.context["delivery_fee"], Decimal("115.00"))
+        self.assertEqual(response.context["estimated_total"], Decimal("3715.00"))
+        self.assertNotRegex(
+            response.content.decode(),
+            r'id="deliveryDestinationStep"\s+hidden',
+        )
+
+        response = self.client.post(
+            reverse("orders:checkout"),
+            {
+                "action": "estimate",
+                "address_id": str(self.address.pk),
+                "delivery_option": DeliveryMethod.SHOP_COLLECTION,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_courier_id"], "")
+        self.assertEqual(response.context["delivery_fee"], Decimal("0.00"))
+        self.assertRegex(
+            response.content.decode(),
+            r'id="deliveryDestinationStep"\s+hidden',
+        )
 
     def test_uses_current_variant_price_not_cart_price(self):
         order = self.create_shop_collection_order()

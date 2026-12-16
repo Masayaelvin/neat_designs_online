@@ -13,9 +13,9 @@ from apps.cart.models import Cart
 from apps.catalogue.models import ProductImage, VariantOptionValue
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
-from apps.delivery.models import CourierDestination
 from apps.delivery.services.delivery_service import (
     get_destination_delivery_fee,
+    get_delivery_options,
     get_shop_collection_fee,
 )
 import logging
@@ -176,17 +176,28 @@ def checkout(request):
         customer__user=request.user,
     ).order_by("-is_default", "-created_at")
 
-    destinations = CourierDestination.objects.filter(
-        courier__slug="parcelgrid",
-        courier__is_active=True,
-        is_active=True,
-    ).select_related("courier")
+    delivery_options = get_delivery_options()
+    courier_options = [
+        {
+            **option,
+            "choice": f"courier:{option['courier_id']}",
+            "description": f"Choose an active {option['name']} destination.",
+        }
+        for option in delivery_options
+        if option["code"] == DeliveryMethod.COURIER_DELIVERY
+    ]
+    courier_options_by_choice = {
+        option["choice"]: option
+        for option in courier_options
+    }
 
     selected_address = (
         addresses.filter(is_default=True).first()
         or addresses.first()
     )
-    selected_method = DeliveryMethod.PARCELGRID
+    selected_method = ""
+    selected_delivery_option = ""
+    selected_courier = None
     selected_destination = None
     delivery_fee = None
     estimated_total = None
@@ -194,7 +205,7 @@ def checkout(request):
 
     if request.method == "POST":
         action = request.POST.get("action", "estimate")
-        selected_method = request.POST.get("delivery_method", "")
+        selected_delivery_option = request.POST.get("delivery_option", "")
         address_id = request.POST.get("address_id", "")
         destination_id = request.POST.get("destination_id", "")
 
@@ -210,17 +221,26 @@ def checkout(request):
             errors.append("Please select a valid saved address.")
 
         # Validate the delivery method and calculate its fee.
-        if selected_method == DeliveryMethod.PARCELGRID:
-            try:
-                selected_destination = destinations.filter(
-                    pk=destination_id,
-                ).first()
-            except (ValidationError, ValueError):
-                selected_destination = None
-
+        selected_courier = courier_options_by_choice.get(
+            selected_delivery_option
+        )
+        if selected_delivery_option == DeliveryMethod.SHOP_COLLECTION:
+            selected_method = DeliveryMethod.SHOP_COLLECTION
+            delivery_fee = get_shop_collection_fee()
+        elif selected_courier:
+            selected_method = DeliveryMethod.COURIER_DELIVERY
+            selected_destination = next(
+                (
+                    destination
+                    for destination in selected_courier["destinations"]
+                    if str(destination.pk) == destination_id
+                ),
+                None,
+            )
             if selected_destination is None:
                 errors.append(
-                    "Please select a valid ParcelGrid destination."
+                    f"Choose an active destination for "
+                    f"{selected_courier['name']}."
                 )
             else:
                 try:
@@ -229,11 +249,6 @@ def checkout(request):
                     )
                 except ValidationError as exc:
                     errors.extend(exc.messages)
-
-        elif selected_method == DeliveryMethod.SHOP_COLLECTION:
-            selected_destination = None
-            delivery_fee = get_shop_collection_fee()
-
         else:
             errors.append("Please select a valid delivery method.")
 
@@ -276,14 +291,16 @@ def checkout(request):
         "addresses": addresses,
         "subtotal": subtotal,
         "has_unavailable_items": has_unavailable_items,
-        "destinations": destinations,
+        "courier_options": courier_options,
         "selected_address": selected_address,
-        "selected_method": selected_method,
+        "selected_delivery_option": selected_delivery_option,
+        "selected_courier_id": (
+            selected_courier["courier_id"] if selected_courier else ""
+        ),
         "selected_destination": selected_destination,
         "delivery_fee": delivery_fee,
         "estimated_total": estimated_total,
         "errors": errors,
-        "parcelgrid_method": DeliveryMethod.PARCELGRID,
         "collection_method": DeliveryMethod.SHOP_COLLECTION,
     }
 

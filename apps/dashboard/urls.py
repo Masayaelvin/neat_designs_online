@@ -68,4 +68,25 @@ urlpatterns = [
         name="variant_image_remove",
     ),
     path("dashboard/customers/", views.customers, name="customers"),
+    path("dashboard/delivery/", views.delivery_management, name="delivery"),
+    path(
+        "dashboard/delivery/services/new/",
+        views.delivery_service_create,
+        name="delivery_service_create",
+    ),
+    path(
+        "dashboard/delivery/services/<uuid:courier_id>/toggle/",
+        views.delivery_service_toggle,
+        name="delivery_service_toggle",
+    ),
+    path(
+        "dashboard/delivery/destinations/new/",
+        views.delivery_destination_create,
+        name="delivery_destination_create",
+    ),
+    path(
+        "dashboard/delivery/destinations/<uuid:destination_id>/toggle/",
+        views.delivery_destination_toggle,
+        name="delivery_destination_toggle",
+    ),
 ]
