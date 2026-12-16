@@ -1,173 +1,190 @@
-
 {% extends "customers/account/base.html" %}
+{% load static %}
 
 {% block title %}Order {{ order.order_number }} | Neat Designs{% endblock %}
 
 {% block account_content %}
 
-<div class="account-page-heading">
-    <div>
-        <span class="account-eyebrow">YOUR ACCOUNT</span>
-        <h1>Order details</h1>
-        <p>{{ order.order_number }}</p>
-    </div>
-</div>
+<header class="account-head">
+    <span class="eyebrow">Your account</span>
+    <h1 class="display-2">Order details</h1>
+    <p>{{ order.order_number }}</p>
+</header>
 
-<section class="account-section">
+<div class="order-detail">
 
-    <div class="account-section-heading">
-        <h2>Order information</h2>
-        <p>Placed {{ order.created_at|date:"d M Y, H:i" }}</p>
-    </div>
+    <div class="order-detail__main">
 
-    <div class="account-information-card">
-        <div class="account-information-row">
-            <span>Order number</span>
-            <strong>{{ order.order_number }}</strong>
-        </div>
-
-        <div class="account-information-row">
-            <span>Order status</span>
-            <strong>{{ order.get_status_display }}</strong>
-        </div>
-
-        <div class="account-information-row">
-            <span>Payment status</span>
-            <strong>
-                {% if latest_payment %}
-                    {{ latest_payment.get_status_display }}
-                {% else %}
-                    Not initiated
-                {% endif %}
-            </strong>
-        </div>
-
-        {% if latest_payment %}
-            <div class="account-information-row">
-                <span>Payment method</span>
-                <strong>{{ latest_payment.get_method_display }}</strong>
+        <!-- Order information -->
+        <section class="account-section" aria-labelledby="order-info-heading">
+            <div class="account-section__head">
+                <h2 id="order-info-heading" class="display-3">Order information</h2>
+                <p>Placed {{ order.created_at|date:"d M Y, H:i" }}</p>
             </div>
-        {% endif %}
 
-        <div class="account-information-row">
-            <span>Delivery method</span>
-            <strong>
-                {% if order.delivery_method == "courier_delivery" %}
-                    {{ order.courier_name }} delivery
-                {% else %}
-                    {{ order.get_delivery_method_display }}
-                {% endif %}
-            </strong>
-        </div>
-    </div>
-
-</section>
-
-<section class="account-section">
-    <div class="account-section-heading">
-        <h2>Purchased items</h2>
-    </div>
-
-    <div class="account-information-card">
-        {% for item in order.items.all %}
-            <div class="account-information-row">
-                <div>
-                    <strong>{{ item.product_name }}</strong>
-
-                    {% if item.product_brand %}
-                        <p>{{ item.product_brand }}</p>
-                    {% endif %}
-
-                    <p>SKU: {{ item.sku }}</p>
-
-                    {% if item.selected_options %}
-                        {% for option, value in item.selected_options.items %}
-                            <p>{{ option }}: {{ value }}</p>
-                        {% endfor %}
-                    {% endif %}
-
-                    <p>Quantity: {{ item.quantity }}</p>
+            <dl class="card account-info">
+                <div class="account-info__row">
+                    <dt>Order number</dt>
+                    <dd>{{ order.order_number }}</dd>
                 </div>
 
-                <strong>
-                    KSh {{ item.line_total|floatformat:2 }}
-                </strong>
+                <div class="account-info__row">
+                    <dt>Order status</dt>
+                    <dd>
+                        {% with status=order.status %}
+                            <span class="badge {% if status == 'paid' or status == 'delivered' %}badge--success{% elif status == 'cancelled' or status == 'expired' %}badge--danger{% elif status == 'payment_review' or status == 'pending_payment' %}badge--warning{% elif status == 'processing' or status == 'dispatched' %}badge--info{% else %}badge--neutral{% endif %}">
+                                {{ order.get_status_display }}
+                            </span>
+                        {% endwith %}
+                    </dd>
+                </div>
+
+                <div class="account-info__row">
+                    <dt>Payment status</dt>
+                    <dd>
+                        {% if latest_payment %}
+                            <span class="badge {% if latest_payment.status == 'successful' %}badge--success{% elif latest_payment.status == 'failed' or latest_payment.status == 'expired' or latest_payment.status == 'cancelled' %}badge--danger{% elif latest_payment.status == 'refunded' %}badge--info{% else %}badge--warning{% endif %}">
+                                {{ latest_payment.get_status_display }}
+                            </span>
+                        {% else %}
+                            <span class="badge badge--neutral">Not initiated</span>
+                        {% endif %}
+                    </dd>
+                </div>
+
+                {% if latest_payment %}
+                    <div class="account-info__row">
+                        <dt>Payment method</dt>
+                        <dd>{{ latest_payment.get_method_display }}</dd>
+                    </div>
+                {% endif %}
+
+                <div class="account-info__row">
+                    <dt>Delivery method</dt>
+                    <dd>
+                        {% if order.delivery_method == "courier_delivery" %}
+                            {{ order.courier_name }} delivery
+                        {% else %}
+                            {{ order.get_delivery_method_display }}
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+        </section>
+
+        <!-- Purchased items -->
+        <section class="account-section" aria-labelledby="order-items-heading">
+            <div class="account-section__head">
+                <h2 id="order-items-heading" class="display-3">Purchased items</h2>
             </div>
-        {% endfor %}
-    </div>
-</section>
 
-<section class="account-section">
-    <div class="account-section-heading">
-        <h2>Delivery information</h2>
-    </div>
+            <div class="card order-items">
+                {% for item in order.items.all %}
+                    <div class="order-item">
+                        <div class="order-item__info">
+                            <h3 class="order-item__name">{{ item.product_name }}</h3>
 
-    <div class="account-information-card">
-        <div class="account-information-row">
-            <span>Recipient</span>
-            <strong>{{ order.recipient_name }}</strong>
-        </div>
+                            {% if item.product_brand %}
+                                <p class="order-item__brand">{{ item.product_brand }}</p>
+                            {% endif %}
 
-        <div class="account-information-row">
-            <span>Phone</span>
-            <strong>{{ order.recipient_phone }}</strong>
-        </div>
+                            <p class="order-item__meta">SKU: {{ item.sku }}</p>
 
-        <div class="account-information-row">
-            <span>Address</span>
-            <strong>
-                {{ order.delivery_estate }},
-                {{ order.delivery_town }},
-                {{ order.delivery_county }}
-            </strong>
-        </div>
+                            {% if item.selected_options %}
+                                <p class="order-item__meta">
+                                    {% for option, value in item.selected_options.items %}
+                                        {{ option }}: {{ value }}{% if not forloop.last %} &middot; {% endif %}
+                                    {% endfor %}
+                                </p>
+                            {% endif %}
 
-        {% if order.delivery_method == "parcelgrid" or order.delivery_method == "courier_delivery" %}
-            <div class="account-information-row">
-                <span>Courier</span>
-                <strong>{{ order.courier_name }}</strong>
+                            <p class="order-item__meta">Quantity: {{ item.quantity }}</p>
+                        </div>
+
+                        <strong class="order-item__total">
+                            KSh {{ item.line_total|floatformat:2 }}
+                        </strong>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Delivery information -->
+        <section class="account-section" aria-labelledby="order-delivery-heading">
+            <div class="account-section__head">
+                <h2 id="order-delivery-heading" class="display-3">Delivery information</h2>
             </div>
 
-            <div class="account-information-row">
-                <span>Destination</span>
-                <strong>
-                    {{ order.destination_name }}
-                    {{ order.destination_address }}
-                </strong>
+            <dl class="card account-info">
+                <div class="account-info__row">
+                    <dt>Recipient</dt>
+                    <dd>{{ order.recipient_name }}</dd>
+                </div>
+
+                <div class="account-info__row">
+                    <dt>Phone</dt>
+                    <dd>{{ order.recipient_phone }}</dd>
+                </div>
+
+                <div class="account-info__row">
+                    <dt>Address</dt>
+                    <dd>
+                        {{ order.delivery_estate }},
+                        {{ order.delivery_town }},
+                        {{ order.delivery_county }}
+                    </dd>
+                </div>
+
+                {% if order.delivery_method == "parcelgrid" or order.delivery_method == "courier_delivery" %}
+                    <div class="account-info__row">
+                        <dt>Courier</dt>
+                        <dd>{{ order.courier_name }}</dd>
+                    </div>
+
+                    <div class="account-info__row">
+                        <dt>Destination</dt>
+                        <dd>
+                            {{ order.destination_name }}
+                            {{ order.destination_address }}
+                        </dd>
+                    </div>
+                {% elif order.delivery_method == "shop_collection" %}
+                    <div class="account-info__row">
+                        <dt>Collection</dt>
+                        <dd>You will collect your order from the Neat Designs shop.</dd>
+                    </div>
+                {% endif %}
+            </dl>
+        </section>
+
+    </div>
+
+    <!-- Order summary -->
+    <aside class="order-detail__side" aria-labelledby="order-summary-heading">
+        <div class="card order-summary">
+            <h2 id="order-summary-heading" class="card__title">Order summary</h2>
+
+            <div class="order-summary__row">
+                <span>Subtotal</span>
+                <strong>KSh {{ order.subtotal|floatformat:2 }}</strong>
             </div>
-        {% elif order.delivery_method == "shop_collection" %}
-            <p>You will collect your order from the Neat Designs shop.</p>
-        {% endif %}
-    </div>
-</section>
 
-<section class="account-section">
-    <div class="account-section-heading">
-        <h2>Order summary</h2>
-    </div>
+            <div class="order-summary__row">
+                <span>Delivery</span>
+                <strong>KSh {{ order.delivery_fee|floatformat:2 }}</strong>
+            </div>
 
-    <div class="account-information-card">
-        <div class="account-information-row">
-            <span>Subtotal</span>
-            <strong>KSh {{ order.subtotal|floatformat:2 }}</strong>
+            <div class="order-summary__total">
+                <span>Total</span>
+                <strong>KSh {{ order.total|floatformat:2 }}</strong>
+            </div>
+
+            <a href="{% url 'customers:orders' %}" class="btn btn--ghost btn--block">
+                <span aria-hidden="true">&larr;</span> Back to my orders
+            </a>
         </div>
+    </aside>
 
-        <div class="account-information-row">
-            <span>Delivery</span>
-            <strong>KSh {{ order.delivery_fee|floatformat:2 }}</strong>
-        </div>
-
-        <div class="account-information-row">
-            <strong>Total</strong>
-            <strong>KSh {{ order.total|floatformat:2 }}</strong>
-        </div>
-    </div>
-</section>
-
-<div class="account-form-actions">
-    <a href="{% url 'customers:orders' %}" class="account-text-link">
-        ← Back to my orders
-    </a>
 </div>
 
 {% endblock %}

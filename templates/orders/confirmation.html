@@ -1,172 +1,212 @@
 {% extends "base.html" %}
 
-{% block title %}Order Confirmation | Neat Designs{% endblock %}
+{% block title %}Order {{ order.order_number }} | Neat Designs{% endblock %}
+
+{% block body_class %}page-confirmation{% endblock %}
 
 {% block content %}
-<section class="checkout-page">
-    <div class="container">
-        <h1>Thank you for your order!</h1>
+<section class="section section--tight">
+    <div class="wrap">
 
-        <div class="checkout-section">
-            <h2>Order received</h2>
-
-            <p>
-                Your order has been created successfully.
-            </p>
-
-            <p>
-                Order number:
-                <strong>{{ order.order_number }}</strong>
-            </p>
-
-            <p>
-                Status: {{ order.get_status_display }}
-            </p>
-        </div>
-
-        <div class="checkout-section">
-            <h2>Delivery details</h2>
-
-            <p>
-                <strong>Recipient:</strong>
-                {{ order.recipient_name }}
-            </p>
-
-            <p>
-                <strong>Phone:</strong>
-                {{ order.recipient_phone }}
-            </p>
-
-            <p>
-                <strong>Estate:</strong>
-                {{ order.delivery_estate }}
-            </p>
-
-            <p>
-                <strong>Town:</strong>
-                {{ order.delivery_town }}
-            </p>
-
-            <p>
-                <strong>County:</strong>
-                {{ order.delivery_county }}
-            </p>
-
-            <p>
-                <strong>Delivery method:</strong>
-                {{ order.get_delivery_method_display }}
-            </p>
-
-            {% if order.delivery_method == "parcelgrid" or order.delivery_method == "courier_delivery" %}
-                <h3>Courier collection destination</h3>
-
-                <p>{{ order.courier_name }}</p>
-                <p><strong>{{ order.destination_name }}</strong></p>
-                <p>{{ order.destination_address }}</p>
-            {% elif order.delivery_method == "shop_collection" %}
+        <div class="section__head">
+            <div>
+                <span class="eyebrow">Order received</span>
+                <h1 class="display-2">Thank you for your order!</h1>
                 <p>
-                    You will collect your order from the
-                    Neat Designs shop.
+                    Your order has been created successfully.
+                    Order number <strong>{{ order.order_number }}</strong>
+                    is currently <strong>{{ order.get_status_display }}</strong>.
                 </p>
-            {% endif %}
+            </div>
+
+            <a href="{% url 'storefront:home' %}" class="btn btn--ghost btn--sm">
+                Continue shopping
+                <span class="btn__arrow" aria-hidden="true">&rarr;</span>
+            </a>
         </div>
 
-        <div class="checkout-section">
-            <h2>Purchased items</h2>
+        <div class="confirm-layout">
 
-            {% for item in order.items.all %}
-                <div class="checkout-item">
-                    <h3>{{ item.product_name }}</h3>
+            <div>
+                <!-- Payment -->
+                {% if order.status == "pending_payment" %}
+                    <div class="confirm-payment">
+                        <h2>Complete your payment</h2>
+                        <p>
+                            You are about to make a secure payment for your order.
+                            Choose your preferred payment method on the Paystack checkout page.
+                        </p>
 
-                    {% if item.product_brand %}
-                        <p>{{ item.product_brand }}</p>
+                        <form
+                            method="post"
+                            action="{% url 'orders:start_card_payment' order.id %}"
+                        >
+                            {% csrf_token %}
+
+                            <button type="submit" class="btn btn--accent">
+                                Pay KSh {{ order.total|floatformat:2 }} by Card
+                            </button>
+                        </form>
+                    </div>
+
+                {% elif order.status == "paid" %}
+                    <div class="confirm-payment confirm-payment--paid">
+                        <h2>Payment successful</h2>
+                        <p>Your payment has been confirmed. Thank you for shopping with us!</p>
+                    </div>
+
+                {% elif order.status == "payment_review" %}
+                    <div class="confirm-payment confirm-payment--review">
+                        <h2>Payment under review</h2>
+                        <p>
+                            We received confirmation of your payment, but your order
+                            requires manual review. Please contact Neat Designs.
+                        </p>
+                    </div>
+
+                {% elif order.status == "expired" %}
+                    <div class="confirm-payment confirm-payment--expired">
+                        <h2>Order expired</h2>
+                        <p>
+                            The reservation for this order has expired.
+                            Please return to the shop and place a new order.
+                        </p>
+                    </div>
+
+                {% else %}
+                    <div class="confirm-payment">
+                        <p>
+                            Your order status is {{ order.get_status_display }}.
+                        </p>
+                    </div>
+                {% endif %}
+
+                <!-- Delivery details -->
+                <div class="confirm-card card">
+                    <div class="confirm-card__head">
+                        <h2>Delivery details</h2>
+                    </div>
+
+                    <div class="confirm-rows">
+                        <div class="confirm-row">
+                            <span>Recipient</span>
+                            <strong>{{ order.recipient_name }}</strong>
+                        </div>
+                        <div class="confirm-row">
+                            <span>Phone</span>
+                            <strong>{{ order.recipient_phone }}</strong>
+                        </div>
+                        <div class="confirm-row">
+                            <span>Estate</span>
+                            <strong>{{ order.delivery_estate }}</strong>
+                        </div>
+                        <div class="confirm-row">
+                            <span>Town</span>
+                            <strong>{{ order.delivery_town }}</strong>
+                        </div>
+                        <div class="confirm-row">
+                            <span>County</span>
+                            <strong>{{ order.delivery_county }}</strong>
+                        </div>
+                        <div class="confirm-row">
+                            <span>Delivery method</span>
+                            <strong>{{ order.get_delivery_method_display }}</strong>
+                        </div>
+                    </div>
+
+                    {% if order.delivery_method == "parcelgrid" or order.delivery_method == "courier_delivery" %}
+                        <div class="confirm-rows" style="margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--color-border);">
+                            <div class="confirm-row">
+                                <span>Courier</span>
+                                <strong>{{ order.courier_name }}</strong>
+                            </div>
+                            <div class="confirm-row">
+                                <span>Destination</span>
+                                <strong>{{ order.destination_name }}</strong>
+                            </div>
+                            <div class="confirm-row">
+                                <span>Destination address</span>
+                                <strong>{{ order.destination_address }}</strong>
+                            </div>
+                        </div>
+                    {% elif order.delivery_method == "shop_collection" %}
+                        <p class="small muted" style="margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--color-border);">
+                            You will collect your order from the Neat Designs shop.
+                        </p>
                     {% endif %}
-
-                    <p>SKU: {{ item.sku }}</p>
-
-                    {% if item.selected_options %}
-                        {% for option, value in item.selected_options.items %}
-                            <p>{{ option }}: {{ value }}</p>
-                        {% endfor %}
-                    {% endif %}
-
-                    <p>Quantity: {{ item.quantity }}</p>
-
-                    <p>
-                        Unit price:
-                        KSh {{ item.unit_price|floatformat:2 }}
-                    </p>
-
-                    <p>
-                        Subtotal:
-                        KSh {{ item.line_total|floatformat:2 }}
-                    </p>
                 </div>
-            {% endfor %}
 
-            <p>
-                Subtotal:
-                KSh {{ order.subtotal|floatformat:2 }}
-            </p>
+                <!-- Purchased items -->
+                <div class="confirm-card card">
+                    <div class="confirm-card__head">
+                        <h2>Purchased items</h2>
+                    </div>
 
-            <p>
-                Delivery:
-                KSh {{ order.delivery_fee|floatformat:2 }}
-            </p>
+                    {% for item in order.items.all %}
+                        <div class="checkout-item">
+                            <div class="checkout-item-info">
+                                <div class="checkout-item-details">
+                                    <h3>{{ item.product_name }}</h3>
 
-            <h3>
-                Total:
-                KSh {{ order.total|floatformat:2 }}
-            </h3>
-        </div>
+                                    {% if item.product_brand %}
+                                        <p class="checkout-item-meta">{{ item.product_brand }}</p>
+                                    {% endif %}
 
-        <div class="checkout-section">
-            {% if order.status == "pending_payment" %}
-                <h2>Complete your payment</h2>
+                                    <p class="checkout-item-meta">SKU: {{ item.sku }}</p>
 
-                <p>
-                    You are about to make a secure payment for your order.
-                    Choose your preferred payment method on the Paystack checkout page.
-                </p>
+                                    {% if item.selected_options %}
+                                        {% for option, value in item.selected_options.items %}
+                                            <p class="checkout-item-meta">{{ option }}: {{ value }}</p>
+                                        {% endfor %}
+                                    {% endif %}
 
-                <form
-                    method="post"
-                    action="{% url 'orders:start_card_payment' order.id %}"
+                                    <p class="checkout-item-meta">Quantity: {{ item.quantity }}</p>
+                                </div>
+                            </div>
+
+                            <div class="checkout-item-pricing">
+                                <span class="small muted">
+                                    KSh {{ item.unit_price|floatformat:2 }} each
+                                </span>
+                                <strong>
+                                    KSh {{ item.line_total|floatformat:2 }}
+                                </strong>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Summary -->
+            <aside class="checkout-summary-card card">
+                <h2 class="card__title">Order Summary</h2>
+
+                <div class="checkout-summary-row">
+                    <span>Subtotal</span>
+                    <strong>KSh {{ order.subtotal|floatformat:2 }}</strong>
+                </div>
+
+                <div class="checkout-summary-row">
+                    <span>Delivery</span>
+                    <strong>KSh {{ order.delivery_fee|floatformat:2 }}</strong>
+                </div>
+
+                <div class="confirm-total">
+                    <span>Total</span>
+                    <strong>KSh {{ order.total|floatformat:2 }}</strong>
+                </div>
+
+                <a
+                    href="{% url 'storefront:home' %}"
+                    class="btn btn--ghost btn--block"
+                    style="margin-top: 20px;"
                 >
-                    {% csrf_token %}
+                    Continue shopping
+                </a>
+            </aside>
 
-                    <button type="submit" class="btn btn-primary">
-                        Pay KSh {{ order.total|floatformat:2 }} by Card
-                    </button>
-                </form>
-
-            {% elif order.status == "paid" %}
-                <h2>Payment successful</h2>
-                <p>Your payment has been confirmed. Thank you for shopping with us!</p>
-
-            {% elif order.status == "payment_review" %}
-                <h2>Payment under review</h2>
-                <p>
-                    We received confirmation of your payment, but your order
-                    requires manual review. Please contact Neat Designs.
-                </p>
-
-            {% elif order.status == "expired" %}
-                <h2>Order expired</h2>
-                <p>
-                    The reservation for this order has expired.
-                    Please return to the shop and place a new order.
-                </p>
-
-            {% else %}
-                <p>
-                    Your order status is {{ order.get_status_display }}.
-                </p>
-            {% endif %}
         </div>
-        <a href="{% url 'storefront:home' %}">
-            Continue shopping
-        </a>
+
     </div>
 </section>
 {% endblock %}

@@ -3,18 +3,18 @@
 
 {% block title %}Checkout | Neat Designs{% endblock %}
 
-{% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/checkout.css' %}">
-{% endblock %}
+{% block body_class %}page-checkout{% endblock %}
 
 {% block content %}
-<section class="checkout-page">
-    <div class="container">
+<section class="section section--tight">
+    <div class="wrap">
 
-        <div class="checkout-heading">
-            <span class="checkout-eyebrow">NEAT DESIGNS</span>
-            <h1>Checkout</h1>
-            <p>Review your order and choose how you'd like to receive it.</p>
+        <div class="section__head">
+            <div>
+                <span class="eyebrow">Neat Designs</span>
+                <h1 class="display-2">Checkout</h1>
+                <p>Review your order and choose how you'd like to receive it.</p>
+            </div>
         </div>
 
         {% if errors %}
@@ -32,11 +32,11 @@
                 <div class="checkout-alert-actions">
                     <a
                         href="{% url 'customers:address_create' %}?next={{ checkout_url|urlencode }}"
-                        class="checkout-address-button"
+                        class="btn btn--accent btn--sm"
                     >
                         Add Address
                     </a>
-                    <a href="{% url 'cart:detail' %}">
+                    <a href="{% url 'cart:detail' %}" class="btn btn--ghost btn--sm">
                         Return to shopping bag
                     </a>
                 </div>
@@ -47,6 +47,11 @@
                     Some items in your shopping bag are unavailable.
                     Please update your bag before proceeding.
                 </p>
+                <div class="checkout-alert-actions">
+                    <a href="{% url 'cart:detail' %}" class="btn btn--ghost btn--sm">
+                        Return to shopping bag
+                    </a>
+                </div>
             </div>
         {% else %}
 
@@ -54,11 +59,12 @@
 
                 <div class="checkout-main">
 
-                    <div class="checkout-card">
+                    <!-- 01 — Your order -->
+                    <div class="checkout-card card">
                         <div class="checkout-card-heading">
                             <span class="checkout-step">01</span>
                             <div>
-                                <h2>Your Order</h2>
+                                <h2 class="card__title">Your Order</h2>
                                 <p>Items you're purchasing</p>
                             </div>
                         </div>
@@ -95,7 +101,7 @@
                                     </div>
 
                                     <div class="checkout-item-pricing">
-                                        <span>
+                                        <span class="small muted">
                                             KSh {{ item.unit_price|floatformat:2 }}
                                             each
                                         </span>
@@ -118,21 +124,23 @@
                     <form method="post" class="checkout-form">
                         {% csrf_token %}
 
-                        <div class="checkout-card">
+                        <!-- 02 — Recipient -->
+                        <div class="checkout-card card">
                             <div class="checkout-card-heading">
                                 <span class="checkout-step">02</span>
                                 <div>
-                                    <h2>Recipient Details</h2>
+                                    <h2 class="card__title">Recipient Details</h2>
                                     <p>Where should we direct your order?</p>
                                 </div>
                             </div>
 
                             <div class="checkout-field">
-                                <label for="address_id">
+                                <label class="field__label" for="address_id">
                                     Select a saved address
                                 </label>
 
                                 <select
+                                    class="select"
                                     name="address_id"
                                     id="address_id"
                                     required
@@ -162,9 +170,7 @@
 
                             {% if selected_address %}
                                 <div class="checkout-address">
-                                    <span class="checkout-address-label">
-                                        SELECTED RECIPIENT
-                                    </span>
+                                    <span class="eyebrow">Selected recipient</span>
                                     <strong>
                                         {{ selected_address.recipient_name }}
                                     </strong>
@@ -178,11 +184,12 @@
                             {% endif %}
                         </div>
 
-                        <div class="checkout-card">
+                        <!-- 03 — Delivery method -->
+                        <div class="checkout-card card">
                             <div class="checkout-card-heading">
                                 <span class="checkout-step">03</span>
                                 <div>
-                                    <h2>Delivery Method</h2>
+                                    <h2 class="card__title">Delivery Method</h2>
                                     <p>Choose how you'd like to receive your order.</p>
                                 </div>
                             </div>
@@ -232,15 +239,16 @@
                             </div>
                         </div>
 
+                        <!-- 04 — Destination -->
                         <div
-                            class="checkout-card"
+                            class="checkout-card card"
                             id="deliveryDestinationStep"
                             {% if not selected_courier_id %}hidden{% endif %}
                         >
                             <div class="checkout-card-heading">
                                 <span class="checkout-step">04</span>
                                 <div>
-                                    <h2>Delivery Destination</h2>
+                                    <h2 class="card__title">Delivery Destination</h2>
                                     <p>
                                         Choose a location served by your selected
                                         delivery service.
@@ -255,10 +263,11 @@
                                 >
                                     {% if courier.destinations %}
                                         <div class="checkout-field">
-                                            <label for="destination_{{ courier.courier_id }}">
+                                            <label class="field__label" for="destination_{{ courier.courier_id }}">
                                                 {{ courier.name }} locations
                                             </label>
                                             <select
+                                                class="select"
                                                 name="destination_id"
                                                 id="destination_{{ courier.courier_id }}"
                                                 {% if selected_courier_id != courier.courier_id %}disabled{% else %}required{% endif %}
@@ -294,7 +303,7 @@
                             value="estimate"
                         >
 
-                        <button type="submit" class="checkout-primary-button">
+                        <button type="submit" class="btn btn--primary btn--block">
                             Update delivery estimate
                         </button>
                     </form>
@@ -303,8 +312,8 @@
 
                 <aside class="checkout-sidebar">
 
-                    <div class="checkout-summary-card">
-                        <h2>Order Summary</h2>
+                    <div class="checkout-summary-card card">
+                        <h2 class="card__title">Order Summary</h2>
 
                         <div class="checkout-summary-row">
                             <span>Subtotal</span>
@@ -328,7 +337,7 @@
                                 </strong>
                             </div>
 
-                            <form method="post">
+                            <form method="post" style="margin-top: 18px;">
                                 {% csrf_token %}
 
                                 <input
@@ -359,30 +368,40 @@
 
                                 <button
                                     type="submit"
-                                    class="checkout-primary-button"
+                                    class="btn btn--accent btn--block"
                                 >
                                     Place order
                                 </button>
                             </form>
 
-                            <p class="checkout-summary-note">
+                            <p class="checkout-summary-note small muted">
                                 Your order will be created with payment
                                 pending. Payment will be handled separately.
                             </p>
 
                         {% else %}
-                            <p class="checkout-summary-note">
+                            <p class="checkout-summary-note small muted">
                                 Select your recipient and delivery method,
                                 then update your estimate to see the
                                 delivery fee and final total.
                             </p>
                         {% endif %}
 
+                        <p
+                            id="checkout-stale-note"
+                            class="checkout-summary-note small muted"
+                            {% if estimated_total != None %}hidden{% endif %}
+                        >
+                            Your selection changed. Update your delivery
+                            estimate to refresh the total before placing
+                            your order.
+                        </p>
+
                         <a
                             href="{% url 'cart:detail' %}"
                             class="checkout-back-link"
                         >
-                            Return to shopping bag
+                            &larr; Return to shopping bag
                         </a>
                     </div>
 
@@ -408,7 +427,24 @@
       "[data-destination-group]"
     );
 
-    if (!destinationStep) return;
+    const estimateSummary = document.querySelector(
+      ".checkout-summary-total, .checkout-summary-card .checkout-summary-row + .checkout-summary-row"
+    );
+    const placeOrderForm = document.querySelector(
+      '.checkout-summary-card form input[name="action"][value="place_order"]'
+    )?.closest("form");
+
+    function clearStaleEstimate() {
+      // Hide the stale estimate and place-order button so the user must
+      // re-calculate after changing address or delivery method.
+      if (placeOrderForm) {
+        placeOrderForm.hidden = true;
+      }
+      const note = document.getElementById("checkout-stale-note");
+      if (note) {
+        note.hidden = false;
+      }
+    }
 
     const updateDestinationStep = (clearInactive) => {
       const selectedOption = document.querySelector(
@@ -431,8 +467,17 @@
     };
 
     deliveryOptions.forEach((option) => {
-      option.addEventListener("change", () => updateDestinationStep(true));
+      option.addEventListener("change", () => {
+        updateDestinationStep(true);
+        clearStaleEstimate();
+      });
     });
+
+    const addressSelect = document.getElementById("address_id");
+    if (addressSelect) {
+      addressSelect.addEventListener("change", clearStaleEstimate);
+    }
+
     updateDestinationStep(false);
   })();
 </script>

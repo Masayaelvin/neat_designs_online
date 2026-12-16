@@ -1,43 +1,69 @@
+{% load static %}
 
-<article class="product-card">
+{% comment %}
+Product card used by the homepage, shop listing, category and search results.
 
-    <a href="/shop/product/{{ product.slug }}/"
-       class="product-card-image">
+Renders live catalogue data only: the primary image, the product name, the
+brand and the price. Star ratings are deliberately absent.
+{% endcomment %}
 
-        {% if product.storefront_images %}
+{% url 'storefront:product_detail' product.slug as product_url %}
+
+<article class="product">
+    <div class="product__media">
+        <a href="{{ product_url }}" aria-label="{{ product.name }}">
             {% with image=product.storefront_images.0 %}
-                <img
-                    src="{% if image.thumbnail_image %}{{ image.thumbnail_image.url }}{% else %}{{ image.image.url }}{% endif %}"
-                    alt="{{ image.alt_text|default:product.name }}"
-                    loading="lazy"
-                >
+                {% if image %}
+                    {% if image.display_image %}
+                        <img src="{{ image.display_image.url }}"
+                             alt="{{ image.alt_text|default:product.name }}"
+                             loading="lazy" width="600" height="600">
+                    {% else %}
+                        <img src="{{ image.image.url }}"
+                             alt="{{ image.alt_text|default:product.name }}"
+                             loading="lazy" width="600" height="600">
+                    {% endif %}
+                {% else %}
+                    <div class="product__empty-media">
+                        <span>{{ product.name|slice:":1" }}</span>
+                    </div>
+                {% endif %}
             {% endwith %}
-        {% else %}
-            <div class="product-image-placeholder">
-                <span>Neat Designs</span>
-            </div>
-        {% endif %}
+        </a>
 
-        {% if product.is_featured %}
-            <span class="product-badge">Featured</span>
-        {% endif %}
+        <div class="product__tags">
+            {% if product.is_featured %}
+                <span class="product__tag">Featured</span>
+            {% endif %}
+        </div>
 
-    </a>
+        <button type="button"
+                class="product__fav js-coming-soon"
+                data-coming-soon-message="This is coming soon! We're working on it."
+                aria-label="Save {{ product.name }} to your wishlist">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 20s-7-4.4-7-9.2A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.8C19 15.6 12 20 12 20z"></path>
+            </svg>
+        </button>
+    </div>
 
-    <div class="product-card-info">
-        <h3>
-            <a href="/shop/product/{{ product.slug }}/">
-                {{ product.name }}
-            </a>
+    <div class="product__body">
+        {% with category=product.categories.first %}
+            {% if category %}
+                <span class="product__cat">{{ category.name }}</span>
+            {% endif %}
+        {% endwith %}
+
+        <h3 class="product__name">
+            <a href="{{ product_url }}">{{ product.name }}</a>
         </h3>
 
         {% if product.brand %}
-            <p class="product-brand">{{ product.brand }}</p>
+            <span class="product__brand">{{ product.brand }}</span>
         {% endif %}
 
-        <p class="product-price">
-            KSh {{ product.base_price|floatformat:2 }}
-        </p>
+        <div class="product__price">
+            <strong>KSh {{ product.base_price|floatformat:2 }}</strong>
+        </div>
     </div>
-
 </article>

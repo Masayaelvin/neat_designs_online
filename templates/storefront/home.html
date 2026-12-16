@@ -1,129 +1,308 @@
-
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Neat Designs | Designing Elegance{% endblock %}
+{% block title %}Neat Designs | Designing Elegance. Tailored for You.{% endblock %}
+
+{% block meta_description %}
+Neat Designs — Designing Elegance. Tailored for You. Explore our collections of
+designed pieces, new arrivals and featured styles.
+{% endblock %}
+
+{% block body_class %}page-home{% endblock %}
 
 {% block content %}
 
-<!-- Hero -->
+<!-- =========================================================
+     HERO
+     ========================================================= -->
 <section class="hero">
-    <div class="hero-content container">
-        <p class="hero-eyebrow">THE NEAT DESIGNS COLLECTION</p>
+    <div class="hero__bg"></div>
+    <div class="hero__stitch"></div>
 
-        <h1>
-            Elegance is not<br>
-            just what you wear.
-            <span>It's how you feel.</span>
-        </h1>
+    <div class="wrap hero__grid">
+        <div class="hero__copy reveal">
+            <span class="eyebrow">The Neat Designs Collection</span>
 
-        <p class="hero-description">
-            Discover fashion that brings confidence, individuality
-            and effortless elegance into your everyday style.
-        </p>
+            <h1 class="display-1">
+                Elegance is not just what you wear.<br>
+                It's how you feel.
+            </h1>
 
-        <div class="hero-actions">
-            <a href="/shop/" class="button">Explore Collection</a>
-            <a href="#categories" class="button button-outline">
-                Discover More
+            <p>
+                Designed pieces, made with care. Explore our collections and
+                find the styles that speak to you.
+            </p>
+
+            <div class="hero__cta">
+                <a href="{% url 'storefront:shop' %}" class="btn btn--accent">
+                    Shop the collection
+                    <span class="btn__arrow" aria-hidden="true">&rarr;</span>
+                </a>
+                <a href="#categories" class="btn btn--outline-light">
+                    Browse categories
+                </a>
+            </div>
+
+            <div class="hero__stats">
+                <div class="hero__stat">
+                    <strong>{{ nav_categories|length|default:0 }}</strong>
+                    <span>Collections</span>
+                </div>
+                <div class="hero__stat">
+                    <strong>{{ new_arrivals|length|default:0 }}</strong>
+                    <span>New arrivals</span>
+                </div>
+                <div class="hero__stat">
+                    <strong>KSh</strong>
+                    <span>Prices in KES</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="hero__visual" aria-hidden="true">
+            {% with hero_images=new_arrivals|slice:":3" %}
+                {% for product in hero_images %}
+                    <div class="hero__card hero__card--{% cycle 'a' 'b' 'c' %}">
+                        {% with image=product.storefront_images.0 %}
+                            {% if image %}
+                                {% if image.display_image %}
+                                    <img src="{{ image.display_image.url }}" alt="">
+                                {% else %}
+                                    <img src="{{ image.image.url }}" alt="">
+                                {% endif %}
+                            {% endif %}
+                        {% endwith %}
+                    </div>
+                {% endfor %}
+            {% endwith %}
+
+            <span class="hero__tag hero__tag--tl">New in</span>
+            <span class="hero__tag hero__tag--br">Featured</span>
+        </div>
+    </div>
+</section>
+
+<!-- =========================================================
+     MARQUEE
+     ========================================================= -->
+<div class="marquee" aria-hidden="true">
+    <div class="marquee__track">
+        {% for i in "12" %}
+            <span class="marquee__item">Designing Elegance</span>
+            <span class="marquee__item">Tailored for You</span>
+            <span class="marquee__item">Neat Designs</span>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- =========================================================
+     CATEGORIES
+     ========================================================= -->
+<section class="section" id="categories">
+    <div class="wrap">
+        <div class="section__head">
+            <div>
+                <span class="eyebrow">Shop by collection</span>
+                <h2 class="display-2">Find your style</h2>
+            </div>
+            <p>
+                Browse our active collections and discover pieces designed to
+                work together.
+            </p>
+        </div>
+
+        {% if categories %}
+            <div class="cat-grid">
+                {% for category in categories %}
+                    {% url 'storefront:category' category.slug as category_url %}
+                    <a class="cat-card" href="{{ category_url }}">
+                        {% if category.image %}
+                            <span class="cat-card__media"
+                                  style="background-image: url('{{ category.image.url }}')"></span>
+                        {% else %}
+                            <span class="cat-card__media cat-card__media--{{ forloop.counter }}"></span>
+                        {% endif %}
+                        <span class="cat-card__scrim"></span>
+                        <span class="cat-card__body">
+                            <h3>{{ category.name }}</h3>
+                            {% if category.description %}
+                                <p>{{ category.description|truncatechars:48 }}</p>
+                            {% endif %}
+                        </span>
+                        <span class="cat-card__go" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">
+                                <line x1="4" y1="12" x2="19" y2="12"></line>
+                                <polyline points="13 6 19 12 13 18"></polyline>
+                            </svg>
+                        </span>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="product__empty">
+                <p>Collections are being prepared.</p>
+                <span>Please check back soon.</span>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- =========================================================
+     NEW ARRIVALS
+     ========================================================= -->
+<section class="section section--muted" id="shop">
+    <div class="wrap">
+        <div class="section__head">
+            <div>
+                <span class="eyebrow">Just landed</span>
+                <h2 class="display-2">New arrivals</h2>
+            </div>
+            <a href="{% url 'storefront:shop' %}" class="btn btn--ghost">
+                View all
+                <span class="btn__arrow" aria-hidden="true">&rarr;</span>
             </a>
         </div>
-    </div>
 
-    <div class="hero-decoration">
-        <span>NEAT</span>
-    </div>
-</section>
-
-
-<!-- Categories -->
-<section class="section categories-section" id="categories">
-    <div class="container">
-        <div class="section-heading">
-            <p class="text-accent">FIND YOUR STYLE</p>
-            <h2>Explore Our Collections</h2>
-            <p>Pieces selected to complement every side of you.</p>
-        </div>
-
-        <div class="category-grid">
-            {% for category in categories %}
-                <a
-                    href="/shop/category/{{ category.slug }}/"
-                    class="category-card"
-                >
-                    <div class="category-placeholder">
-                        <span>{{ forloop.counter|stringformat:"02d" }}</span>
-                    </div>
-
-                    <div class="category-card-info">
-                        <h3>{{ category.name }}</h3>
-                        <span>Explore Collection →</span>
-                    </div>
-                </a>
-            {% empty %}
-                <div class="catalogue-empty">
-                    <p>Our collections are being prepared.</p>
-                    <span>Check back soon to discover what's new.</span>
-                </div>
-            {% endfor %}
-        </div>
+        {% if new_arrivals %}
+            <div class="product-grid">
+                {% for product in new_arrivals %}
+                    {% include "storefront/includes/product_card.html" %}
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="product__empty">
+                <p>No products yet.</p>
+                <span>New arrivals will appear here as soon as they are added.</span>
+            </div>
+        {% endif %}
     </div>
 </section>
 
-
-<!-- New arrivals -->
-<section class="section products-section" id="new-arrivals">
-    <div class="container">
-        <div class="section-heading">
-            <p class="text-accent">JUST ARRIVED</p>
-            <h2>New Arrivals</h2>
-            <p>Discover the latest additions to our collection.</p>
-        </div>
-
-        <div class="product-grid">
-            {% for product in new_arrivals %}
-                {% include "storefront/includes/product_card.html" with product=product %}
-            {% empty %}
-                <div class="catalogue-empty">
-                    <p>New arrivals are on their way.</p>
-                    <span>We're getting the collection ready for you.</span>
-                </div>
-            {% endfor %}
-        </div>
-    </div>
-</section>
-
-
-<!-- Featured products -->
+<!-- =========================================================
+     FEATURED
+     ========================================================= -->
 {% if featured_products %}
-    <section class="section featured-section">
-        <div class="container">
-            <div class="section-heading">
-                <p class="text-accent">OUR SELECTION</p>
-                <h2>Featured Pieces</h2>
-                <p>A few pieces worth taking a closer look at.</p>
+    <section class="section">
+        <div class="wrap">
+            <div class="section__head">
+                <div>
+                    <span class="eyebrow">Handpicked</span>
+                    <h2 class="display-2">Featured designs</h2>
+                </div>
+                <p>
+                    A selection our team is currently featuring this season.
+                </p>
             </div>
 
             <div class="product-grid">
                 {% for product in featured_products %}
-                    {% include "storefront/includes/product_card.html" with product=product %}
+                    {% include "storefront/includes/product_card.html" %}
                 {% endfor %}
             </div>
         </div>
     </section>
 {% endif %}
 
+<!-- =========================================================
+     STORY
+     ========================================================= -->
+<section class="split" id="story">
+        <div class="split__media"
+         style="background-image: url('{% static 'img/brand/atelier-panel.jpg' %}'); background-size: cover; background-position: center; background-color: var(--color-primary);"></div>
 
-<!-- Brand philosophy -->
-<section class="brand-promise">
-    <div class="container">
-        <p class="text-accent">OUR PHILOSOPHY</p>
-        <h2>Designing Elegance.<br>Tailored for You.</h2>
+    <div class="split__body">
+        <span class="eyebrow">Our story</span>
+        <h2 class="display-2">Designed with intention. Made to last.</h2>
 
         <p>
-            Style should feel personal. We're building a shopping
-            experience that makes discovering your next favourite
-            piece simple, enjoyable and accessible.
+            Neat Designs is a Nairobi-based fashion studio creating considered,
+            elegant pieces for everyday wear.
         </p>
+
+        <ul class="split__list">
+            <li>Design-led pieces, produced in small considered runs.</li>
+            <li>Delivery across Kenya through our courier partners, or collect in store.</li>
+            <li>Secure checkout with card payments processed through Paystack.</li>
+            <li>A dedicated account area for your orders, addresses and details.</li>
+        </ul>
+
+        <div style="margin-top: 30px;">
+            <a href="{% url 'storefront:shop' %}" class="btn btn--primary">
+                Explore the collection
+                <span class="btn__arrow" aria-hidden="true">&rarr;</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- =========================================================
+     CLIENT FEEDBACK
+     Rendered only when a real feedback collection is supplied.
+     ========================================================= -->
+{% if feedback_entries %}
+    <section class="section">
+        <div class="wrap">
+            <div class="section__head">
+                <div>
+                    <span class="eyebrow">From our clients</span>
+                    <h2 class="display-2">What they say</h2>
+                </div>
+            </div>
+
+            <div class="quote-grid">
+                {% for entry in feedback_entries %}
+                    <article class="quote">
+                        <div class="quote__mark" aria-hidden="true">&ldquo;</div>
+                        <p class="quote__text">{{ entry.text }}</p>
+                        <div class="quote__by">
+                            <span class="quote__avatar" aria-hidden="true">
+                                {{ entry.author|slice:":1"|upper }}
+                            </span>
+                            <span>
+                                <strong>{{ entry.author }}</strong>
+                                <span>{{ entry.role|default:"Neat Designs client" }}</span>
+                            </span>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+{% endif %}
+
+<!-- =========================================================
+     NEWSLETTER
+     ========================================================= -->
+<section class="news">
+    <div class="wrap news__inner">
+        <div>
+            <span class="eyebrow" style="color: var(--color-accent-light);">Stay in touch</span>
+            <h2 class="display-2">Join the Neat Designs list</h2>
+            <p>
+                Get first look at new arrivals and collections. We will only use
+                your email for Neat Designs updates.
+            </p>
+        </div>
+
+        <div>
+            <form class="news__form js-coming-soon"
+                  data-coming-soon-message="This is coming soon! We're working on it."
+                  onsubmit="return false;">
+                <label class="skip-link" for="newsletterEmail">Email address</label>
+                <input
+                    class="input"
+                    id="newsletterEmail"
+                    type="email"
+                    name="email"
+                    placeholder="Your email address"
+                    autocomplete="email"
+                >
+                <button type="submit" class="btn btn--accent">
+                    Subscribe
+                    <span class="btn__arrow" aria-hidden="true">&rarr;</span>
+                </button>
+            </form>
+        </div>
     </div>
 </section>
 

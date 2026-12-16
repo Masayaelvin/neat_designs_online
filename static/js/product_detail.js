@@ -123,8 +123,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (optionSelects.length && !allOptionsSelected) {
             resetCartSelection();
 
-            feedbackElement.textContent =
-                "Select your preferred options.";
+            if (feedbackElement) {
+                feedbackElement.textContent =
+                    "Select your preferred options.";
+            }
 
             return;
         }
@@ -139,39 +141,53 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!variant) {
             resetCartSelection();
 
-            feedbackElement.textContent =
-                "This combination is not available.";
+            if (feedbackElement) {
+                feedbackElement.textContent =
+                    "This combination is not available.";
+            }
 
             return;
         }
 
-        priceElement.textContent =
-            `KSh ${Number(variant.price).toLocaleString("en-KE", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-            })}`;
+        if (priceElement) {
+            priceElement.textContent =
+                `KSh ${Number(variant.price).toLocaleString("en-KE", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                })}`;
+        }
 
         if (variant.stock < 1) {
             resetCartSelection();
 
-            feedbackElement.textContent =
-                "This option is currently out of stock.";
+            if (feedbackElement) {
+                feedbackElement.textContent =
+                    "This option is currently out of stock.";
+            }
 
             return;
         }
 
         // A valid, in-stock variant can now be added to the bag.
-        variantInput.value = variant.id;
-        addToCartButton.disabled = false;
-
-        quantityInput.max = String(variant.stock);
-
-        if (Number(quantityInput.value) > variant.stock) {
-            quantityInput.value = String(variant.stock);
+        if (variantInput) {
+            variantInput.value = variant.id;
+        }
+        if (addToCartButton) {
+            addToCartButton.disabled = false;
         }
 
-        feedbackElement.textContent =
-            `${variant.stock} available · SKU: ${variant.sku}`;
+        if (quantityInput) {
+            quantityInput.max = String(variant.stock);
+
+            if (Number(quantityInput.value) > variant.stock) {
+                quantityInput.value = String(variant.stock);
+            }
+        }
+
+        if (feedbackElement) {
+            feedbackElement.textContent =
+                `${variant.stock} available · SKU: ${variant.sku}`;
+        }
     }
 
     optionSelects.forEach((select) => {

@@ -7,41 +7,42 @@
     {{ product.description|truncatewords:25 }}
 {% endblock %}
 
-{% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/product_detail.css' %}">
-{% endblock %}
+{% block body_class %}page-pdp{% endblock %}
 
 {% block content %}
 
-<section class="product-detail-section">
-    <div class="container">
+<section class="section section--tight">
+    <div class="wrap">
 
         <nav class="breadcrumbs" aria-label="Breadcrumb">
             <a href="{% url 'storefront:home' %}">Home</a>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <a href="{% url 'storefront:shop' %}">Shop</a>
-            <span>/</span>
+            <span aria-hidden="true">/</span>
             <span>{{ product.name }}</span>
         </nav>
 
-        <div class="product-detail-layout">
+        <div class="pdp">
 
-            <div class="product-gallery">
+            <!-- Gallery -->
+            <div class="pdp__gallery">
                 {% if images %}
-                    <div class="product-gallery-main">
+                    <div class="pdp__main">
                         <img
                             id="main-product-image"
                             src="{% if images.0.display_image %}{{ images.0.display_image.url }}{% else %}{{ images.0.image.url }}{% endif %}"
                             alt="{{ images.0.alt_text|default:product.name }}"
+                            width="800"
+                            height="800"
                         >
                     </div>
 
                     {% if images|length > 1 %}
-                        <div class="product-gallery-thumbnails">
+                        <div class="pdp__thumbs">
                             {% for image in images %}
                                 <button
                                     type="button"
-                                    class="gallery-thumbnail {% if forloop.first %}active{% endif %}"
+                                    class="pdp__thumb gallery-thumbnail {% if forloop.first %}is-active active{% endif %}"
                                     data-image="{% if image.display_image %}{{ image.display_image.url }}{% else %}{{ image.image.url }}{% endif %}"
                                     data-alt="{{ image.alt_text|default:product.name }}"
                                     aria-label="View product image {{ forloop.counter }}"
@@ -50,48 +51,48 @@
                                         src="{% if image.thumbnail_image %}{{ image.thumbnail_image.url }}{% elif image.display_image %}{{ image.display_image.url }}{% else %}{{ image.image.url }}{% endif %}"
                                         alt=""
                                         loading="lazy"
+                                        width="150"
+                                        height="150"
                                     >
                                 </button>
                             {% endfor %}
                         </div>
                     {% endif %}
                 {% else %}
-                    <div class="product-image-placeholder">
-                        <span>Neat Designs</span>
+                    <div class="pdp__main product__empty-media">
+                        <span>{{ product.name|slice:":1" }}</span>
                     </div>
                 {% endif %}
             </div>
 
-            <div class="product-detail-info">
+            <!-- Info -->
+            <div class="pdp__info">
 
                 {% if product.brand %}
-                    <p class="product-brand">{{ product.brand }}</p>
+                    <p class="pdp__brand">{{ product.brand }}</p>
                 {% endif %}
 
-                <h1>{{ product.name }}</h1>
+                <h1 class="display-3">{{ product.name }}</h1>
 
-                <p class="detail-price" id="product-price">
+                <p class="pdp__price" id="product-price">
                     KSh {{ product.base_price|floatformat:2 }}
                 </p>
 
                 {% if product.description %}
-                    <div class="product-description">
-                        {{ product.description|linebreaks }}
-                    </div>
+                    <p class="pdp__desc">{{ product.description }}</p>
                 {% endif %}
 
                 {% if option_assignments %}
-                    <div class="product-options">
-
+                    <div class="pdp__options">
                         {% for assignment in option_assignments %}
-                            <div class="product-option">
-                                <label for="option-{{ assignment.option.slug }}">
+                            <div class="pdp__option">
+                                <label class="pdp__option-label" for="option-{{ assignment.option.slug }}">
                                     {{ assignment.option.name }}
                                 </label>
 
                                 <select
                                     id="option-{{ assignment.option.slug }}"
-                                    class="variant-option"
+                                    class="select variant-option"
                                     data-option="{{ assignment.option.slug }}"
                                 >
                                     <option value="">Choose {{ assignment.option.name }}</option>
@@ -104,13 +105,12 @@
                                 </select>
                             </div>
                         {% endfor %}
-
                     </div>
                 {% endif %}
 
                 <div
                     id="variant-feedback"
-                    class="variant-feedback"
+                    class="pdp__feedback variant-feedback"
                     aria-live="polite"
                 >
                     {% if option_assignments %}
@@ -122,26 +122,11 @@
                     {% endif %}
                 </div>
 
-                <div class="product-detail-meta">
-                    {% if product.categories.all %}
-                        <p>
-                            <strong>Category:</strong>
-                            {% for category in product.categories.all %}
-                                {{ category.name }}{% if not forloop.last %}, {% endif %}
-                            {% endfor %}
-                        </p>
-                    {% endif %}
-                </div>
-
-                <p class="product-detail-note">
-                    Nationwide delivery available.
-                </p>
-
                 <form
                     id="add-to-cart-form"
                     method="post"
                     action="{% url 'cart:add' %}"
-                    class="add-to-cart-form"
+                    class="pdp__buy add-to-cart-form"
                 >
                     {% csrf_token %}
 
@@ -152,29 +137,64 @@
                         value=""
                     >
 
-                    <div class="add-to-cart-quantity">
-                        <label for="product-quantity">Quantity</label>
-
-                        <input
-                            type="number"
-                            name="quantity"
-                            id="product-quantity"
-                            value="1"
-                            min="1"
-                            max="1"
-                            required
-                        >
-                    </div>
+                    <label class="skip-link" for="product-quantity">Quantity</label>
+                    <input
+                        class="pdp__qty"
+                        type="number"
+                        name="quantity"
+                        id="product-quantity"
+                        value="1"
+                        min="1"
+                        max="1"
+                        required
+                        aria-label="Quantity"
+                    >
 
                     <button
                         type="submit"
                         id="add-to-cart-button"
-                        class="add-to-cart-button"
+                        class="btn btn--primary add-to-cart-button"
                         disabled
                     >
                         Add to Bag
                     </button>
                 </form>
+
+                <div class="pdp__meta">
+                    {% if product.categories.all %}
+                        <div class="pdp__meta-row">
+                            <span>Collections</span>
+                            <strong>
+                                {% for category in product.categories.all %}
+                                    {{ category.name }}{% if not forloop.last %}, {% endif %}
+                                {% endfor %}
+                            </strong>
+                        </div>
+                    {% endif %}
+
+                    <div class="pdp__meta-row">
+                        <span>Delivery</span>
+                        <strong>Calculated at checkout</strong>
+                    </div>
+
+                    <div class="pdp__meta-row">
+                        <span>Payment</span>
+                        <strong>Secure card payment via Paystack</strong>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    class="js-coming-soon"
+                    data-coming-soon-message="This is coming soon! We're working on it."
+                    style="margin-top: 22px; display: inline-flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--color-secondary);"
+                >
+                    <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"
+                         style="fill:none; stroke:currentColor; stroke-width:1.6;">
+                        <path d="M12 20s-7-4.4-7-9.2A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7 2.8C19 15.6 12 20 12 20z"></path>
+                    </svg>
+                    Add to wishlist
+                </button>
 
             </div>
         </div>

@@ -1,37 +1,61 @@
-
-{% extends "account/base_auth.html" %}
+{% extends "base.html" %}
 {% load i18n %}
 {% load socialaccount %}
-{% block title %}Create Account | Neat Designs{% endblock %}
+{% load static %}
+
+{% block body_class %}page-auth page-auth--split{% endblock %}
 
 {% block content %}
-
 <section class="auth-section">
-    <div class="auth-container">
+    <div class="wrap auth-container">
 
         <div class="auth-brand-panel">
-            <div class="auth-brand">
-                <span class="auth-brand-name">Neat</span>
-                <span class="auth-brand-subtitle">DESIGNS</span>
+            <img class="auth-brand-panel__image"
+                 src="{% static 'img/brand/atelier-panel.jpg' %}"
+                 alt=""
+                 width="900"
+                 height="1200"
+                 decoding="async"
+                 fetchpriority="high">
+
+            <div class="auth-brand-panel__overlay" aria-hidden="true"></div>
+
+            <div class="auth-brand-panel__content">
+                <a href="{% url 'storefront:home' %}" class="auth-brand-panel__logo">
+                    <img src="{% static 'img/brand/logo-mark.png' %}"
+                         alt="Neat Designs"
+                         width="104" height="104">
+                </a>
+
+                <div class="auth-brand-panel__copy">
+                    <p class="auth-brand-panel__eyebrow">
+                        Made with intention
+                    </p>
+
+                    <h2 class="auth-brand-panel__title">
+                        The signature<br>
+                        of design.
+                    </h2>
+
+                    <p class="auth-brand-panel__tagline">
+                        A little care in every stitch.
+                    </p>
+                </div>
             </div>
-
-            <p class="auth-tagline">
-                Designing Elegance.<br>
-                Tailored for You.
-            </p>
-
-            <p class="auth-description">
-                Discover your style, explore our collections
-                and enjoy a seamless shopping experience.
-            </p>
         </div>
 
         <div class="auth-form-panel">
-
             <div class="auth-heading">
-                <span class="eyebrow">JOIN OUR COMMUNITY</span>
-                <h1>Create Account</h1>
-                <p>Enter your details to get started.</p>
+                <p class="auth-heading__eyebrow">
+                    <span class="rule" aria-hidden="true"></span>
+                    Join our community
+                </p>
+
+                <h1 class="auth-heading__title">Create Account</h1>
+
+                <p class="auth-heading__sub">
+                    Enter your details to get started.
+                </p>
             </div>
 
             <form method="post"
@@ -52,23 +76,19 @@
                     {% if field.is_hidden %}
                         {{ field }}
                     {% else %}
-                        <div class="form-group">
-                            <label for="{{ field.id_for_label }}">
+                        <div class="field">
+                            <label class="field__label" for="{{ field.id_for_label }}">
                                 {{ field.label }}
                             </label>
 
                             {{ field }}
 
                             {% if field.help_text %}
-                                <small class="field-help">
-                                    {{ field.help_text }}
-                                </small>
+                                <div class="field-help field-help--rich">{{ field.help_text }}</div>
                             {% endif %}
 
                             {% for error in field.errors %}
-                                <small class="field-error">
-                                    {{ error }}
-                                </small>
+                                <small class="field-error">{{ error }}</small>
                             {% endfor %}
                         </div>
                     {% endif %}
@@ -78,14 +98,14 @@
                     {{ redirect_field }}
                 {% endif %}
 
-                <button type="submit" class="auth-submit">
+                <button type="submit" class="btn btn--primary btn--block">
                     Create My Account
                 </button>
 
                 <div class="social-login">
                     <p>Or continue with</p>
 
-                    <a href="{% provider_login_url 'google' %}" class="google-login-btn">
+                    <a href="{% provider_login_url 'google' %}" class="btn btn--ghost btn--block">
                         Continue with Google
                     </a>
                 </div>
@@ -93,7 +113,7 @@
             </form>
 
             <div class="auth-divider">
-                <span>ALREADY A MEMBER?</span>
+                <span>Already a member?</span>
             </div>
 
             <p class="auth-register">
@@ -101,9 +121,13 @@
                 <a href="{% url 'account_login' %}">Sign in</a>
             </p>
 
+            <p class="auth-signature">
+                <span class="auth-signature__brand">Neat Designs</span>
+                <span class="auth-signature__sep" aria-hidden="true">·</span>
+                <span class="auth-signature__tag">The signature of design</span>
+            </p>
         </div>
 
     </div>
 </section>
-
 {% endblock %}

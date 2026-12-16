@@ -1,120 +1,121 @@
-
 {% extends "customers/account/base.html" %}
+{% load static %}
 
 {% block title %}Security | Neat Designs{% endblock %}
 
 {% block account_content %}
-<div class="account-page-header">
-    <div>
-        <h1>Security</h1>
-        <p>Manage your password and account security.</p>
-    </div>
-</div>
 
-<section class="account-section">
-    <div class="account-section-header">
+<header class="account-head">
+    <span class="eyebrow">Your account</span>
+    <h1 class="display-2">Security</h1>
+    <p>Manage your password and account security.</p>
+</header>
+
+<!-- Email verification -->
+<section class="account-section" aria-labelledby="email-verification-heading">
+    <div class="account-section__head account-section__head--row">
         <div>
-            <h2>Email verification</h2>
+            <h2 id="email-verification-heading" class="display-3">Email verification</h2>
             <p>Your email address is used to access your account.</p>
         </div>
 
         {% if email_verified %}
-            <span class="security-status security-status--verified">
-                Verified
-            </span>
+            <span class="badge badge--success">Verified</span>
         {% else %}
-            <span class="security-status security-status--unverified">
-                Not verified
-            </span>
+            <span class="badge badge--warning">Not verified</span>
         {% endif %}
     </div>
 
-    <div class="security-email">
-        <span class="security-label">Email address</span>
-        <strong>{{ request.user.email }}</strong>
+    <div class="card account-card security-email">
+        <span class="security-email__label">Email address</span>
+        <strong class="security-email__value">{{ request.user.email }}</strong>
     </div>
 </section>
 
-<section class="account-section">
-    <div class="account-section-header">
-        <div>
-            <h2>Change password</h2>
-            <p>Choose a strong password that you don't use elsewhere.</p>
-        </div>
+<!-- Change password -->
+<section class="account-section" aria-labelledby="change-password-heading">
+    <div class="account-section__head">
+        <h2 id="change-password-heading" class="display-3">Change password</h2>
+        <p>Choose a strong password that you don't use elsewhere.</p>
     </div>
 
-    <form method="post" class="account-form">
-        {% csrf_token %}
+    <div class="card account-form-card">
+        <form method="post" class="account-form">
+            {% csrf_token %}
 
-        {% if form.non_field_errors %}
-            <div class="form-errors">
-                {{ form.non_field_errors }}
+            {% if form.non_field_errors %}
+                <div class="form-errors">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% for field in form %}
+                <div class="field">
+                    <label class="field__label" for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+
+                    {{ field }}
+
+                    {% if field.help_text %}
+                        <div class="field-help field-help--rich">
+                            {{ field.help_text|safe }}
+                        </div>
+                    {% endif %}
+
+                    {% if field.errors %}
+                        <div class="field-error">
+                            {% for error in field.errors %}
+                                <p>{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+
+            <div class="account-form-actions">
+                <button type="submit" class="btn btn--primary">
+                    Update password
+                </button>
             </div>
-        {% endif %}
-
-        {% for field in form %}
-            <div class="form-group">
-                <label for="{{ field.id_for_label }}">
-                    {{ field.label }}
-                </label>
-
-                {{ field }}
-
-                {% if field.help_text %}
-                    <div class="form-help">
-                        {{ field.help_text|safe }}
-                    </div>
-                {% endif %}
-
-                {% if field.errors %}
-                    <div class="form-errors">
-                        {{ field.errors }}
-                    </div>
-                {% endif %}
-            </div>
-        {% endfor %}
-
-        <div class="account-form-actions">
-            <button type="submit" class="account-button">
-                Update password
-            </button>
-        </div>
-    </form>
+        </form>
+    </div>
 </section>
 
-<section class="account-section">
-    <div class="account-section-header">
+<!-- Forgot password -->
+<section class="account-section" aria-labelledby="forgot-password-heading">
+    <div class="card account-card security-row">
         <div>
-            <h2>Forgot your password?</h2>
-            <p>
+            <h2 id="forgot-password-heading" class="security-row__title">Forgot your password?</h2>
+            <p class="security-row__text">
                 If you cannot remember your current password,
                 you can reset it using your email address.
             </p>
         </div>
-    </div>
 
-    <a href="{% url 'account_reset_password' %}" class="security-link">
-        Reset password
-    </a>
+        <a href="{% url 'account_reset_password' %}" class="btn btn--ghost btn--sm">
+            Reset password
+        </a>
+    </div>
 </section>
 
-<section class="account-section">
-    <div class="account-section-header">
+<!-- Devices and sessions -->
+<section class="account-section" aria-labelledby="sessions-heading">
+    <div class="card account-card security-row">
         <div>
-            <h2>Devices and active sessions</h2>
-            <p>
+            <h2 id="sessions-heading" class="security-row__title">Devices and active sessions</h2>
+            <p class="security-row__text">
                 Review devices signed into your account and
                 sign out of sessions you no longer recognize.
             </p>
         </div>
-    </div>
 
-    <a
-        href="{% url 'customers:active_sessions' %}"
-        class="security-link"
-    >
-        Manage active sessions →
-    </a>
+        <a href="{% url 'customers:active_sessions' %}" class="btn btn--ghost btn--sm">
+            Manage active sessions <span aria-hidden="true">&rarr;</span>
+        </a>
+    </div>
 </section>
 
 {% endblock %}

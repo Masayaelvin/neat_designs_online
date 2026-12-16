@@ -1,19 +1,18 @@
-
 {% extends "customers/account/base.html" %}
+{% load static %}
 
 {% block title %}{{ title }} | Neat Designs{% endblock %}
 
 {% block account_content %}
-<div class="account-page-heading">
-    <div>
-        <span class="account-eyebrow">YOUR ACCOUNT</span>
-        <h1>{{ title }}</h1>
-        <p>Add or update the delivery information for your orders.</p>
-    </div>
-</div>
+
+<header class="account-head">
+    <span class="eyebrow">Your account</span>
+    <h1 class="display-2">{{ title }}</h1>
+    <p>Add or update the delivery information for your orders.</p>
+</header>
 
 <section class="account-section">
-    <div class="account-form-card">
+    <div class="card account-form-card">
         <form method="post" class="account-form">
             {% csrf_token %}
             {% if next_url %}
@@ -21,73 +20,76 @@
             {% endif %}
 
             {% if form.non_field_errors %}
-                <div class="form-error">
-                    {{ form.non_field_errors }}
+                <div class="form-errors">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
                 </div>
             {% endif %}
 
             <div class="account-form-grid">
 
-                <div class="form-field">
-                    <label for="{{ form.label.id_for_label }}">Address label</label>
+                <div class="field">
+                    <label class="field__label" for="{{ form.label.id_for_label }}">Address label</label>
                     {{ form.label }}
                     {% for error in form.label.errors %}
-                        <small class="form-error">{{ error }}</small>
+                        <small class="field-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
-                <div class="form-field">
-                    <label for="{{ form.recipient_name.id_for_label }}">Recipient name</label>
+                <div class="field">
+                    <label class="field__label" for="{{ form.recipient_name.id_for_label }}">Recipient name</label>
                     {{ form.recipient_name }}
                     {% for error in form.recipient_name.errors %}
-                        <small class="form-error">{{ error }}</small>
+                        <small class="field-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
-                <div class="form-field">
-                    <label for="{{ form.recipient_phone.id_for_label }}">Recipient phone</label>
+                <div class="field">
+                    <label class="field__label" for="{{ form.recipient_phone.id_for_label }}">Recipient phone</label>
                     {{ form.recipient_phone }}
                     {% for error in form.recipient_phone.errors %}
-                        <small class="form-error">{{ error }}</small>
+                        <small class="field-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
-                <div class="form-field">
-                    <label for="{{ form.county.id_for_label }}">County</label>
+                <div class="field">
+                    <label class="field__label" for="{{ form.county.id_for_label }}">County</label>
                     {{ form.county }}
                     {% for error in form.county.errors %}
-                        <small class="form-error">{{ error }}</small>
+                        <small class="field-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
-                <div class="form-field">
-                    <label for="{{ form.town.id_for_label }}">Town</label>
+                <div class="field">
+                    <label class="field__label" for="{{ form.town.id_for_label }}">Town</label>
                     {{ form.town }}
                     {% for error in form.town.errors %}
-                        <small class="form-error">{{ error }}</small>
+                        <small class="field-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
-                <div class="form-field">
-                    <label for="{{ form.estate.id_for_label }}">Estate / Area</label>
+                <div class="field">
+                    <label class="field__label" for="{{ form.estate.id_for_label }}">Estate / Area</label>
                     {{ form.estate }}
                     {% for error in form.estate.errors %}
-                        <small class="form-error">{{ error }}</small>
+                        <small class="field-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
             </div>
 
             <div class="account-form-actions">
-                <a href="{{ cancel_url }}" class="address-cancel-link">
+                <a href="{{ cancel_url }}" class="btn btn--ghost">
                     Cancel
                 </a>
 
-                <button type="submit" class="account-save-button">
+                <button type="submit" class="btn btn--primary">
                     Save Address
                 </button>
             </div>
         </form>
     </div>
 </section>
+
 {% endblock %}

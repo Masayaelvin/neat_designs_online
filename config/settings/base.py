@@ -103,6 +103,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.template.context_processors.request",
                 "apps.cart.context_processors.cart_summary",
+                "apps.storefront.context_processors.storefront_navigation",
             ],
         },
     },

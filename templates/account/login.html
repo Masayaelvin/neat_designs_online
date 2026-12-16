@@ -1,103 +1,153 @@
+{% extends "base.html" %}
+{% load static %}
+{% load socialaccount %}
 
-{% extends "account/base_auth.html" %}
-
-{% load i18n %}
-{%load socialaccount%}
-{% block title %}Sign In | Neat Designs{% endblock %}
+{% block body_class %}page-auth page-auth--split{% endblock %}
 
 {% block content %}
-
 <section class="auth-section">
-    <div class="auth-container">
+    <div class="wrap auth-container">
 
+        {% comment %}
+        Brand panel: atelier photography with the Neat Designs mark, the
+        house promise and the craft tagline.
+        {% endcomment %}
         <div class="auth-brand-panel">
-            <div class="auth-brand">
-                <span class="auth-brand-name">Neat</span>
-                <span class="auth-brand-subtitle">DESIGNS</span>
+            <img class="auth-brand-panel__image"
+                 src="{% static 'img/brand/atelier-panel.jpg' %}"
+                 alt=""
+                 width="900"
+                 height="1200"
+                 decoding="async"
+                 fetchpriority="high">
+
+            <div class="auth-brand-panel__overlay" aria-hidden="true"></div>
+
+            <div class="auth-brand-panel__content">
+                <a href="{% url 'storefront:home' %}" class="auth-brand-panel__logo">
+                    <img src="{% static 'img/brand/logo-mark.png' %}"
+                         alt="Neat Designs"
+                         width="104" height="104">
+                </a>
+
+                <div class="auth-brand-panel__copy">
+                    <p class="auth-brand-panel__eyebrow">
+                        Made with intention
+                    </p>
+
+                    <h2 class="auth-brand-panel__title">
+                        The signature<br>
+                        of design.
+                    </h2>
+
+                    <p class="auth-brand-panel__tagline">
+                        A little care in every stitch.
+                    </p>
+                </div>
             </div>
-
-            <p class="auth-tagline">
-                Designing Elegance.<br>
-                Tailored for You.
-            </p>
-
-            <p class="auth-description">
-                Welcome back. Sign in to explore your favourite styles
-                and manage your shopping experience.
-            </p>
         </div>
 
+        {% comment %}
+        Form panel: client access. The sign-in flow, the field names,
+        the validation and the redirect handling all come from
+        django-allauth and are left untouched.
+        {% endcomment %}
         <div class="auth-form-panel">
-
             <div class="auth-heading">
-                <span class="eyebrow">WELCOME BACK</span>
-                <h1>Sign In</h1>
-                <p>Enter your details to access your account.</p>
+                <p class="auth-heading__eyebrow">
+                    <span class="rule" aria-hidden="true"></span>
+                    Client access
+                </p>
+
+                <h1 class="auth-heading__title">Welcome back.</h1>
+
+                <p class="auth-heading__sub">
+                    Sign in to continue to your Neat Designs account.
+                </p>
             </div>
 
             <form method="post" action="{% url 'account_login' %}" class="auth-form">
                 {% csrf_token %}
 
                 {% if form.non_field_errors %}
-                    <div class="form-errors">
+                    <div class="form-errors" role="alert">
                         {% for error in form.non_field_errors %}
                             <p>{{ error }}</p>
                         {% endfor %}
                     </div>
                 {% endif %}
 
-                <div class="form-group">
-                    <label for="{{ form.login.id_for_label }}">Email address</label>
+                <div class="field">
+                    <label class="field__label" for="{{ form.login.id_for_label }}">
+                        Email address
+                    </label>
                     {{ form.login }}
-
                     {% for error in form.login.errors %}
                         <small class="field-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
-                <div class="form-group">
-                    <label for="{{ form.password.id_for_label }}">Password</label>
-                    {{ form.password }}
+                <div class="field auth-field--password">
+                    <label class="field__label" for="{{ form.password.id_for_label }}">
+                        Password
+                    </label>
+
+                    <div class="auth-password">
+                        {{ form.password }}
+                        <button type="button"
+                                class="auth-password__toggle js-password-toggle"
+                                data-password-target="{{ form.password.id_for_label }}"
+                                aria-label="Show password"
+                                aria-pressed="false">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z"></path>
+                                <circle cx="12" cy="12" r="3.2"></circle>
+                            </svg>
+                        </button>
+                    </div>
 
                     {% for error in form.password.errors %}
                         <small class="field-error">{{ error }}</small>
                     {% endfor %}
                 </div>
 
-                {% if form.remember %}
-                    <div class="remember-group">
-                        {{ form.remember }}
-                        <label for="{{ form.remember.id_for_label }}">
-                            Remember me
-                        </label>
-                    </div>
-                {% endif %}
+                <div class="auth-meta">
+                    {% if form.remember %}
+                        <div class="remember-group">
+                            {{ form.remember }}
+                            <label for="{{ form.remember.id_for_label }}">
+                                Remember this device
+                            </label>
+                        </div>
+                    {% endif %}
+
+                    <a href="{% url 'account_reset_password' %}" class="auth-meta__link">
+                        Forgot password?
+                    </a>
+                </div>
 
                 {% if redirect_field %}
                     {{ redirect_field }}
                 {% endif %}
 
-                <button type="submit" class="auth-submit">
-                    Sign In
+                <button type="submit" class="btn btn--primary btn--block auth-submit">
+                    Sign in
+                    <svg class="auth-submit__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M5 12h14M13 6l6 6-6 6"></path>
+                    </svg>
                 </button>
 
                 <div class="social-login">
                     <p>Or continue with</p>
 
-                    <a href="{% provider_login_url 'google' %}" class="google-login-btn">
+                    <a href="{% provider_login_url 'google' %}" class="btn btn--ghost btn--block">
                         Continue with Google
                     </a>
                 </div>
             </form>
 
-            <div class="auth-links">
-                <a href="{% url 'account_reset_password' %}">
-                    Forgot your password?
-                </a>
-            </div>
-
             <div class="auth-divider">
-                <span>NEW TO NEAT DESIGNS?</span>
+                <span>New to Neat Designs?</span>
             </div>
 
             <p class="auth-register">
@@ -105,9 +155,13 @@
                 <a href="{% url 'account_signup' %}">Create one</a>
             </p>
 
+            <p class="auth-signature">
+                <span class="auth-signature__brand">Neat Designs</span>
+                <span class="auth-signature__sep" aria-hidden="true">·</span>
+                <span class="auth-signature__tag">The signature of design</span>
+            </p>
         </div>
 
     </div>
 </section>
-
 {% endblock %}

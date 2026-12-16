@@ -1,173 +1,134 @@
-
 {% extends "base.html" %}
 {% load static %}
 
+{% comment %}
+Customer account shell.
+
+Extends the storefront base so every account page shares the real brand
+header, footer and toast host. The account navigation is rendered as an
+in-page tab strip on small screens and as a sticky sidebar on desktop; it is
+plain links and forms, so it works without JavaScript.
+{% endcomment %}
+
 {% block title %}My Account | Neat Designs{% endblock %}
 
-{% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/account.css' %}">
-{% endblock %}
+{% block body_class %}page-account{% endblock %}
 
 {% block content %}
-<div class="account-layout">
+<div class="wrap account-shell">
 
-    <!-- Mobile header -->
-    <header class="account-mobile-header">
-        <a href="{% url 'storefront:home' %}" class="account-brand">
-            NEAT DESIGNS
+    <nav class="account-tabs" aria-label="Account sections">
+        <a href="{% url 'customers:dashboard' %}"
+           class="account-tab {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}"
+           {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>
+            Overview
         </a>
-
-        <button
-            class="account-menu-toggle"
-            id="accountMenuToggle"
-            type="button"
-            aria-label="Open account navigation"
-            aria-expanded="false"
-            aria-controls="accountSidebar"
-        >
-            <span></span>
-            <span></span>
-            <span></span>
-        </button>
-    </header>
-
-    <!-- Mobile overlay -->
-    <div class="account-overlay" id="accountOverlay"></div>
-
-    <!-- Sidebar -->
-    <aside class="account-sidebar" id="accountSidebar">
-
-        <a href="{% url 'storefront:home' %}" class="account-brand sidebar-brand">
-            NEAT DESIGNS
-            <span>MY ACCOUNT</span>
+        <a href="{% url 'customers:orders' %}"
+           class="account-tab {% if request.resolver_match.url_name == 'orders' or request.resolver_match.url_name == 'order_detail' %}is-active{% endif %}"
+           {% if request.resolver_match.url_name == 'orders' or request.resolver_match.url_name == 'order_detail' %}aria-current="page"{% endif %}>
+            Orders
         </a>
+        <a href="{% url 'customers:address_list' %}"
+           class="account-tab {% if 'address' in request.resolver_match.url_name %}is-active{% endif %}"
+           {% if 'address' in request.resolver_match.url_name %}aria-current="page"{% endif %}>
+            Addresses
+        </a>
+        <a href="{% url 'customers:profile' %}"
+           class="account-tab {% if request.resolver_match.url_name == 'profile' %}is-active{% endif %}"
+           {% if request.resolver_match.url_name == 'profile' %}aria-current="page"{% endif %}>
+            Personal details
+        </a>
+        <a href="{% url 'customers:security' %}"
+           class="account-tab {% if request.resolver_match.url_name == 'security' or request.resolver_match.url_name == 'active_sessions' %}is-active{% endif %}"
+           {% if request.resolver_match.url_name == 'security' or request.resolver_match.url_name == 'active_sessions' %}aria-current="page"{% endif %}>
+            Security
+        </a>
+    </nav>
 
-        <div class="account-user">
-            <div class="account-avatar">
-                {{ request.user.first_name|default:request.user.email|first|upper }}
+    <div class="account-layout">
+
+        <aside class="account-side" aria-label="Account summary">
+            <div class="account-side__user">
+                <span class="account-avatar" aria-hidden="true">
+                    {{ request.user.first_name|default:request.user.email|first|upper }}
+                </span>
+                <div class="account-side__identity">
+                    <strong>{{ request.user.get_full_name|default:request.user.email }}</strong>
+                    <span>{{ request.user.email }}</span>
+                </div>
             </div>
 
-            <div class="account-user-info">
-                <strong>
-                    {{ request.user.get_full_name|default:request.user.email }}
-                </strong>
-                <small>{{ request.user.email }}</small>
+            <nav class="account-nav" aria-label="Account navigation">
+                <span class="account-nav__label">Account</span>
+
+                <a href="{% url 'customers:dashboard' %}"
+                   class="account-nav__link {% if request.resolver_match.url_name == 'dashboard' %}is-active{% endif %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M4 11.5 12 4l8 7.5"></path>
+                        <path d="M6 10.5V20h12v-9.5"></path>
+                    </svg>
+                    <span>Overview</span>
+                </a>
+
+                <a href="{% url 'customers:profile' %}"
+                   class="account-nav__link {% if request.resolver_match.url_name == 'profile' %}is-active{% endif %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <circle cx="12" cy="8" r="3.6"></circle>
+                        <path d="M4.8 20c.9-3.8 3.7-5.8 7.2-5.8s6.3 2 7.2 5.8"></path>
+                    </svg>
+                    <span>Personal details</span>
+                </a>
+
+                <a href="{% url 'customers:address_list' %}"
+                   class="account-nav__link {% if 'address' in request.resolver_match.url_name %}is-active{% endif %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"></path>
+                        <circle cx="12" cy="10" r="2.3"></circle>
+                    </svg>
+                    <span>My addresses</span>
+                </a>
+
+                <span class="account-nav__label">Shopping</span>
+
+                <a href="{% url 'customers:orders' %}"
+                   class="account-nav__link {% if request.resolver_match.url_name == 'orders' or request.resolver_match.url_name == 'order_detail' %}is-active{% endif %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M5 8.5h14l-1.2 11.5H6.2z"></path>
+                        <path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"></path>
+                    </svg>
+                    <span>My orders</span>
+                </a>
+
+                <span class="account-nav__label">Preferences</span>
+
+                <a href="{% url 'customers:security' %}"
+                   class="account-nav__link {% if request.resolver_match.url_name == 'security' or request.resolver_match.url_name == 'active_sessions' %}is-active{% endif %}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M12 3.5 5 6v5.4c0 4.3 2.9 7.7 7 9.1 4.1-1.4 7-4.8 7-9.1V6z"></path>
+                        <path d="m9 12 2.1 2.1L15.2 10"></path>
+                    </svg>
+                    <span>Security</span>
+                </a>
+            </nav>
+
+            <div class="account-side__footer">
+                <a href="{% url 'storefront:shop' %}" class="account-side__back">
+                    <span aria-hidden="true">&larr;</span> Continue shopping
+                </a>
+
+                <form method="post" action="{% url 'account_logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn--ghost btn--sm btn--block">
+                        Sign out
+                    </button>
+                </form>
             </div>
-        </div>
+        </aside>
 
-        <nav class="account-navigation" aria-label="Account navigation">
-
-            <span class="account-nav-label">ACCOUNT</span>
-
-            <a
-                href="{% url 'customers:dashboard' %}"
-                class="account-nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
-            >
-                <span class="nav-icon">⌂</span>
-                <span>Overview</span>
-            </a>
-
-            <a
-                href="{% url 'customers:profile' %}"
-                class="account-nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}"
-            >
-                <span class="nav-icon">♙</span>
-                <span>Personal details</span>
-            </a>
-
-            <a
-                href="{% url 'customers:address_list' %}"
-                class="account-nav-link {% if 'address' in request.resolver_match.url_name %}active{% endif %}"
-            >
-                <span class="nav-icon">⌖</span>
-                <span>My addresses</span>
-            </a>
-
-            <span class="account-nav-label secondary-label">SHOPPING</span>
-
-            <a
-                href="{% url 'customers:orders' %}"
-                class="account-nav-link {% if request.resolver_match.url_name == 'orders' or request.resolver_match.url_name == 'order_detail' %}active{% endif %}"
-            >
-                <span class="nav-icon">▤</span>
-                <span>My orders</span>
-            </a>
-
-            <span class="account-nav-label secondary-label">PREFERENCES</span>
-
-            <a
-                href="{% url 'customers:security' %}"
-                class="account-nav-link {% if request.resolver_match.url_name == 'security' %}active{% endif %}"
-            >
-                <span class="nav-icon">♧</span>
-                <span>Security</span>
-            </a>
-
-        </nav>
-
-        <div class="account-sidebar-footer">
-            <a href="{% url 'storefront:home' %}" class="account-back-link">
-                ← Continue shopping
-            </a>
-
-            <form method="post" action="{% url 'account_logout' %}">
-                {% csrf_token %}
-                <button type="submit" class="account-logout">
-                    Sign out
-                </button>
-            </form>
-        </div>
-
-    </aside>
-
-    <!-- Main content -->
-    <main class="account-main">
-        <div class="account-content">
+        <div class="account-main" id="account-main">
             {% block account_content %}{% endblock %}
         </div>
-    </main>
 
+    </div>
 </div>
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const toggle = document.getElementById("accountMenuToggle");
-    const sidebar = document.getElementById("accountSidebar");
-    const overlay = document.getElementById("accountOverlay");
-
-    function closeMenu() {
-        sidebar.classList.remove("is-open");
-        overlay.classList.remove("is-visible");
-        toggle.setAttribute("aria-expanded", "false");
-        document.body.classList.remove("account-menu-open");
-    }
-
-    function openMenu() {
-        sidebar.classList.add("is-open");
-        overlay.classList.add("is-visible");
-        toggle.setAttribute("aria-expanded", "true");
-        document.body.classList.add("account-menu-open");
-    }
-
-    toggle.addEventListener("click", function () {
-        if (sidebar.classList.contains("is-open")) {
-            closeMenu();
-        } else {
-            openMenu();
-        }
-    });
-
-    overlay.addEventListener("click", closeMenu);
-
-    document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") {
-            closeMenu();
-        }
-    });
-
-    sidebar.querySelectorAll(".account-nav-link").forEach(function (link) {
-        link.addEventListener("click", closeMenu);
-    });
-});
-</script>
 {% endblock %}

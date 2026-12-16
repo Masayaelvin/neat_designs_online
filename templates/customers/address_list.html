@@ -1,47 +1,42 @@
-
 {% extends "customers/account/base.html" %}
 {% load static %}
 
 {% block title %}My Delivery Addresses | Neat Designs{% endblock %}
 
-{% block extra_css %}
-    {{ block.super }}
-    <link rel="stylesheet" href="{% static 'css/customers.css' %}">
-{% endblock %}
-
 {% block account_content %}
-<div class="account-page-heading">
+
+<header class="account-head account-head--row">
     <div>
-        <span class="account-eyebrow">YOUR ACCOUNT</span>
-        <h1>My delivery addresses</h1>
+        <span class="eyebrow">Your account</span>
+        <h1 class="display-2">My delivery addresses</h1>
         <p>Manage your saved delivery locations.</p>
     </div>
 
-    <a href="{% url 'customers:address_create' %}" class="account-save-button">
+    <a href="{% url 'customers:address_create' %}" class="btn btn--primary">
         Add New Address
     </a>
-</div>
+</header>
 
 <section class="account-section">
     {% if addresses %}
         <div class="address-grid">
             {% for address in addresses %}
-                <article class="address-card">
-                    <div class="address-card-heading">
-                        <h2>{{ address.label|title }}</h2>
+                <article class="card address-card {% if address.is_default %}address-card--default{% endif %}">
+                    <div class="address-card__top">
+                        <h2 class="address-card__label">{{ address.label|title }}</h2>
 
                         {% if address.is_default %}
-                            <span class="default-badge">Default</span>
+                            <span class="badge badge--accent">Default</span>
                         {% endif %}
                     </div>
 
-                    <p><strong>{{ address.recipient_name }}</strong></p>
-                    <p>{{ address.recipient_phone }}</p>
-                    <p>{{ address.estate }}, {{ address.town }}</p>
-                    <p>{{ address.county }}</p>
+                    <p class="address-card__name">{{ address.recipient_name }}</p>
+                    <p class="address-card__line">{{ address.recipient_phone }}</p>
+                    <p class="address-card__line">{{ address.estate }}, {{ address.town }}</p>
+                    <p class="address-card__line">{{ address.county }}</p>
 
-                    <div class="address-actions">
-                        <a href="{% url 'customers:address_edit' address.id %}">
+                    <div class="address-card__actions">
+                        <a href="{% url 'customers:address_edit' address.id %}" class="btn btn--ghost btn--sm">
                             Edit
                         </a>
 
@@ -49,7 +44,7 @@
                             <form method="post"
                                   action="{% url 'customers:address_set_default' address.id %}">
                                 {% csrf_token %}
-                                <button type="submit" class="text-button">
+                                <button type="submit" class="btn btn--ghost btn--sm">
                                     Set as default
                                 </button>
                             </form>
@@ -59,7 +54,7 @@
                               action="{% url 'customers:address_delete' address.id %}"
                               onsubmit="return confirm('Are you sure you want to delete this address?');">
                             {% csrf_token %}
-                            <button type="submit" class="delete-button">
+                            <button type="submit" class="link-btn link-btn--danger">
                                 Delete
                             </button>
                         </form>
@@ -68,14 +63,20 @@
             {% endfor %}
         </div>
     {% else %}
-        <div class="account-empty-state">
+        <div class="account-empty">
+            <span class="account-empty__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"></path>
+                    <circle cx="12" cy="10" r="2.3"></circle>
+                </svg>
+            </span>
             <h3>No delivery addresses yet</h3>
             <p>Add your first delivery address to make checkout easier.</p>
-
-            <a href="{% url 'customers:address_create' %}" class="account-save-button">
+            <a href="{% url 'customers:address_create' %}" class="btn btn--primary">
                 Add Your First Address
             </a>
         </div>
     {% endif %}
 </section>
+
 {% endblock %}

@@ -1,78 +1,85 @@
-
 {% extends "customers/account/base.html" %}
+{% load static %}
 
 {% block title %}Active Sessions | Neat Designs{% endblock %}
 
 {% block account_content %}
-<div class="account-page-header">
-    <div>
-        <h1>Active sessions</h1>
-        <p>Review the devices currently signed into your account.</p>
-    </div>
-</div>
 
-<section class="account-section">
-    <div class="account-section-header">
+<header class="account-head">
+    <span class="eyebrow">Security</span>
+    <h1 class="display-2">Active sessions</h1>
+    <p>Review the devices currently signed into your account.</p>
+</header>
+
+<section class="account-section" aria-labelledby="devices-heading">
+    <div class="account-section__head account-section__head--row">
         <div>
-            <h2>Your devices</h2>
-            <p>
-                If you see a device you don't recognize,
-                sign it out immediately.
-            </p>
+            <h2 id="devices-heading" class="display-3">Your devices</h2>
+            <p>If you see a device you don't recognize, sign it out immediately.</p>
         </div>
+
+        <a href="{% url 'customers:security' %}" class="text-link">
+            <span aria-hidden="true">&larr;</span> Back to Security
+        </a>
     </div>
 
     {% if sessions %}
         <div class="session-list">
             {% for session in sessions %}
-                <div class="session-card">
-                    <div class="session-card-info">
-                        <div class="session-device">
-                            <strong>
-                                {{ session.device_name|default:"Unknown device" }}
-                            </strong>
+                <article class="card session-card">
+                    <div class="session-card__info">
+                        <div class="session-card__device">
+                            <span class="session-card__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" focusable="false">
+                                    <rect x="3.5" y="5" width="17" height="11" rx="1.6"></rect>
+                                    <path d="M9 19.5h6M12 16v3.5"></path>
+                                </svg>
+                            </span>
 
-                            {% if session.is_current %}
-                                <span class="security-status security-status--verified">
-                                    This device
-                                </span>
-                            {% endif %}
+                            <div>
+                                <h3 class="session-card__name">
+                                    {{ session.device_name|default:"Unknown device" }}
+                                </h3>
+
+                                {% if session.is_current %}
+                                    <span class="badge badge--success">This device</span>
+                                {% endif %}
+                            </div>
                         </div>
 
-                        <div class="session-meta">
-                            <span>
-                                IP address:
-                                {{ session.ip_address|default:"Unavailable" }}
-                            </span>
-
-                            <span>
-                                Signed in:
-                                {{ session.created_at|date:"M d, Y H:i" }}
-                            </span>
-
-                            <span>
-                                Last active:
-                                {{ session.last_activity|date:"M d, Y H:i" }}
-                            </span>
-                        </div>
+                        <dl class="session-meta">
+                            <div>
+                                <dt>IP address</dt>
+                                <dd>{{ session.ip_address|default:"Unavailable" }}</dd>
+                            </div>
+                            <div>
+                                <dt>Signed in</dt>
+                                <dd>{{ session.created_at|date:"M d, Y H:i" }}</dd>
+                            </div>
+                            <div>
+                                <dt>Last active</dt>
+                                <dd>{{ session.last_activity|date:"M d, Y H:i" }}</dd>
+                            </div>
+                        </dl>
                     </div>
 
                     {% if not session.is_current %}
                         <form
                             method="post"
                             action="{% url 'customers:revoke_session' session.id %}"
+                            class="session-card__action"
                         >
                             {% csrf_token %}
                             <button
                                 type="submit"
-                                class="session-revoke-button"
+                                class="btn btn--ghost btn--sm"
                                 onclick="return confirm('Sign out this device?');"
                             >
                                 Sign out
                             </button>
                         </form>
                     {% endif %}
-                </div>
+                </article>
             {% endfor %}
         </div>
 
@@ -80,12 +87,12 @@
             <form
                 method="post"
                 action="{% url 'customers:revoke_other_sessions' %}"
-                class="session-revoke-all-form"
+                class="session-revoke-all"
             >
                 {% csrf_token %}
                 <button
                     type="submit"
-                    class="session-revoke-all-button"
+                    class="btn btn--ghost btn--sm"
                     onclick="return confirm('Sign out all other devices?');"
                 >
                     Sign out all other devices
@@ -94,13 +101,10 @@
         {% endif %}
 
     {% else %}
-        <p>No active sessions were found.</p>
+        <div class="account-empty">
+            <p>No active sessions were found.</p>
+        </div>
     {% endif %}
 </section>
 
-<div class="account-form-actions">
-    <a href="{% url 'customers:security' %}" class="security-link">
-        Back to Security
-    </a>
-</div>
 {% endblock %}

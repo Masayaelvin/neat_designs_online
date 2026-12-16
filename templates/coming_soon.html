@@ -1,24 +1,30 @@
-
 {% extends "customers/account/base.html" %}
+{% load static %}
 
 {% block title %}{{ page_title }} | Neat Designs{% endblock %}
 
 {% block account_content %}
-<div class="account-page-heading">
-    <div>
-        <span class="account-eyebrow">YOUR ACCOUNT</span>
-        <h1>{{ page_title }}</h1>
-        <p>We're working on this section.</p>
-    </div>
-</div>
+
+<header class="account-head">
+    <span class="eyebrow">Your account</span>
+    <h1 class="display-2">{{ page_title }}</h1>
+    <p>We're working on this section.</p>
+</header>
 
 <section class="account-section">
-    <div class="account-empty-state">
+    <div class="account-empty">
+        <span class="account-empty__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+                <circle cx="12" cy="12" r="8.5"></circle>
+                <path d="M12 7.5V12l3 2"></path>
+            </svg>
+        </span>
         <h3>Coming soon</h3>
         <p>This feature is currently under development.</p>
-        <a href="{% url 'customers:dashboard' %}">
+        <a href="{% url 'customers:dashboard' %}" class="btn btn--ghost">
             Return to account overview
         </a>
     </div>
 </section>
+
 {% endblock %}

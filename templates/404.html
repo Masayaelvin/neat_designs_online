@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Page Not Found | Neat Designs{% endblock %}
@@ -7,16 +6,18 @@
 We could not find the page you were looking for. Explore the latest collections at Neat Designs.
 {% endblock %}
 
+{% block body_class %}page-404{% endblock %}
+
 {% block content %}
 
 <section class="error-page">
     <div class="error-content">
 
-        <p class="error-eyebrow">A LITTLE DETOUR</p>
+        <p class="eyebrow">A little detour</p>
 
         <div class="error-number">404</div>
 
-        <h1>Well, this is awkward.</h1>
+        <h1 class="display-2">Well, this is awkward.</h1>
 
         <p class="error-message">
             We could not find what you were looking for.
@@ -27,10 +28,12 @@ We could not find the page you were looking for. Explore the latest collections 
             But don't worry. There are plenty of lovely things waiting for you.
         </p>
 
-        <a href="{% url 'storefront:shop' %}" class="error-button">
-            Take me shopping
-            <span aria-hidden="true">&rarr;</span>
-        </a>
+        <div class="error-button">
+            <a href="{% url 'storefront:shop' %}" class="btn btn--primary">
+                Take me shopping
+                <span class="btn__arrow" aria-hidden="true">&rarr;</span>
+            </a>
+        </div>
 
         <a href="{% url 'storefront:home' %}" class="error-home-link">
             Or head back home

@@ -1,14 +1,15 @@
-
 {% extends "base.html" %}
 
 {% block title %}{{ title }} | Neat Designs{% endblock %}
 
+{% block body_class %}page-listing{% endblock %}
+
 {% block content %}
 
 <section class="listing-header">
-    <div class="container">
-        <p class="text-accent">NEAT DESIGNS COLLECTION</p>
-        <h1>{{ title }}</h1>
+    <div class="wrap">
+        <span class="eyebrow">Neat Designs Collection</span>
+        <h1 class="display-2">{{ title }}</h1>
 
         {% if description %}
             <p>{{ description }}</p>
@@ -16,24 +17,22 @@
     </div>
 </section>
 
-<section class="listing-section">
-    <div class="container">
+<section class="section section--tight">
+    <div class="wrap">
 
         <div class="listing-toolbar">
-            <div>
-                <span class="listing-count">
-                    {{ page_obj.paginator.count }} product{{ page_obj.paginator.count|pluralize }}
-                </span>
-            </div>
+            <span class="listing-toolbar__count">
+                {{ page_obj.paginator.count }} product{{ page_obj.paginator.count|pluralize }}
+            </span>
 
             <form method="get" class="sort-form">
                 {% if request.GET.q %}
                     <input type="hidden" name="q" value="{{ request.GET.q }}">
                 {% endif %}
 
-                <label for="sort">Sort by</label>
+                <label class="small muted" for="sort">Sort by</label>
 
-                <select name="sort" id="sort" onchange="this.form.submit()">
+                <select name="sort" id="sort" class="select" onchange="this.form.submit()">
                     <option value="newest" {% if sort == "newest" %}selected{% endif %}>
                         Newest
                     </option>
@@ -49,34 +48,48 @@
 
         <div class="listing-layout">
 
-            <aside class="listing-sidebar">
-                <h3>Categories</h3>
+            <aside class="listing-side">
+                <h2>Collections</h2>
 
-                <a href="{% url 'storefront:shop' %}"
-                   class="{% if not selected_category %}active{% endif %}">
-                    All Products
-                </a>
+                <div class="listing-side__group">
+                    <ul>
+                        <li>
+                            <a href="{% url 'storefront:shop' %}"
+                               class="{% if not selected_category %}is-active{% endif %}">
+                                All Products
+                            </a>
+                        </li>
 
-                {% for category in categories %}
-                    <a
-                        href="{% url 'storefront:category' category_path=category.slug %}"
-                        class="{% if selected_category.pk == category.pk %}active{% endif %}"
-                    >
-                        {{ category.name }}
-                    </a>
-                {% endfor %}
+                        {% for category in categories %}
+                            <li>
+                                <a href="{% url 'storefront:category' category_path=category.slug %}"
+                                   class="{% if selected_category.pk == category.pk %}is-active{% endif %}">
+                                    {{ category.name }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
 
                 {% if selected_category %}
-                    {% for child in selected_category.children.all %}
-                        {% if child.is_active %}
-                            <a
-                                href="{% url 'storefront:category' category_path=selected_category.slug|add:'/'|add:child.slug %}"
-                                class="subcategory-link"
-                            >
-                                {{ child.name }}
-                            </a>
+                    {% with children=selected_category.children.all %}
+                        {% if children %}
+                            <div class="listing-side__group">
+                                <h2>{{ selected_category.name }}</h2>
+                                <ul>
+                                    {% for child in children %}
+                                        {% if child.is_active %}
+                                            <li>
+                                                <a href="{% url 'storefront:category' category_path=selected_category.slug|add:'/'|add:child.slug %}">
+                                                    {{ child.name }}
+                                                </a>
+                                            </li>
+                                        {% endif %}
+                                    {% endfor %}
+                                </ul>
+                            </div>
                         {% endif %}
-                    {% endfor %}
+                    {% endwith %}
                 {% endif %}
             </aside>
 
@@ -85,9 +98,9 @@
                     {% for product in products %}
                         {% include "storefront/includes/product_card.html" with product=product %}
                     {% empty %}
-                        <div class="catalogue-empty">
+                        <div class="product__empty">
                             <p>No products found.</p>
-                            <span>Try another category or search term.</span>
+                            <span>Try another collection or search term.</span>
                         </div>
                     {% endfor %}
                 </div>
@@ -99,9 +112,11 @@
                             <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}sort={{ sort }}&page={{ page_obj.previous_page_number }}">
                                 Previous
                             </a>
+                        {% else %}
+                            <span class="is-disabled">Previous</span>
                         {% endif %}
 
-                        <span>
+                        <span class="is-current">
                             Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
                         </span>
 
@@ -109,6 +124,8 @@
                             <a href="?{% if request.GET.q %}q={{ request.GET.q|urlencode }}&{% endif %}sort={{ sort }}&page={{ page_obj.next_page_number }}">
                                 Next
                             </a>
+                        {% else %}
+                            <span class="is-disabled">Next</span>
                         {% endif %}
 
                     </nav>

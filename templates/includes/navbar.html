@@ -1,58 +1,133 @@
+{% load static %}
 
-<div class="announcement-bar">
-    Complimentary style inspiration. Nationwide delivery available.
+{% comment %}
+Storefront header.
+
+The category navigation is driven by the active top-level categories that the
+storefront view already exposes on listing pages; the fallback links keep the
+header usable on pages that do not supply a category list.
+{% endcomment %}
+
+<div class="announce">
+    <div class="wrap announce__inner">
+        <span>Designing Elegance. Tailored for You.</span>
+    </div>
 </div>
 
-<header class="site-header">
-    <div class="container header-main">
+<header class="header" id="header">
+    <div class="wrap header__inner">
+
+        <!-- Mobile menu toggle -->
+        <button
+            class="icon-btn header__menu-btn"
+            id="navToggle"
+            type="button"
+            aria-label="Open menu"
+            aria-expanded="false"
+            aria-controls="mobileNav"
+        >
+            <span class="hamburger" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
 
         <!-- Brand -->
-        <a href="{% url 'storefront:home' %}" class="brand">
-            <span class="brand-name">Neat</span>
-            <span class="brand-subtitle">DESIGNS</span>
+        <a href="{% url 'storefront:home' %}" class="logo" aria-label="Neat Designs home">
+            <img
+                class="logo__img"
+                src="{% static 'img/brand/logo-mark.png' %}"
+                alt="Neat Designs"
+                width="169"
+                height="240"
+            >
         </a>
 
+        <!-- Primary navigation -->
+        <nav class="nav" id="siteNav" aria-label="Primary">
+            <a class="nav__link" href="{% url 'storefront:shop' %}">Shop All</a>
+
+            {% if nav_categories %}
+                {% for category in nav_categories %}
+                    <a class="nav__link" href="{{ category.url }}">{{ category.name }}</a>
+                {% endfor %}
+            {% endif %}
+
+            <a class="nav__link" href="{% url 'storefront:home' %}#story">Our Story</a>
+        </nav>
+
         <!-- Search -->
-        <form action="/shop/search/" method="get" class="header-search">
+        <form action="{% url 'storefront:search' %}" method="get" class="header__search" role="search">
+            <svg class="header__search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+            </svg>
             <input
+                class="input input--search"
                 type="search"
                 name="q"
+                value="{{ request.GET.q|default:'' }}"
                 placeholder="Search for products..."
                 aria-label="Search products"
             >
-            <button type="submit" aria-label="Search">
-                &#9906;
-            </button>
         </form>
 
-        <!-- Header actions -->
-        <div class="header-actions">
-            <a href="{% url 'customers:dashboard' %}" class="header-action">
-                <span class="action-icon">&#9825;</span>
-                <span>Account</span>
+        <!-- Actions -->
+        <div class="header__actions">
+            <a href="{% url 'customers:dashboard' %}" class="icon-btn" aria-label="Your account">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="8" r="3.6"></circle>
+                    <path d="M4.8 20c.9-3.8 3.7-5.8 7.2-5.8s6.3 2 7.2 5.8"></path>
+                </svg>
             </a>
 
-            <a href="{% url 'cart:detail' %}" class="header-action">
-                <span class="action-icon">&#128722;</span>
-                <span>
-                    Bag
-                    {% if cart_quantity %}
-                        <span class="bag-count">{{ cart_quantity }}</span>
-                    {% endif %}
-                </span>
+            <a href="{% url 'cart:detail' %}" class="icon-btn icon-btn--cart" aria-label="Shopping bag">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M5.5 8.5h13l-1.1 11a1.6 1.6 0 0 1-1.6 1.5H8.2a1.6 1.6 0 0 1-1.6-1.5z"></path>
+                    <path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7"></path>
+                </svg>
+                {% if cart_quantity %}
+                    <span class="cart-count">{{ cart_quantity }}</span>
+                {% endif %}
             </a>
         </div>
 
     </div>
-
-    <!-- Main navigation -->
-    <nav class="category-nav" aria-label="Main navigation">
-        <div class="container category-nav-links">
-            <a href="/shop/">Shop All</a>
-            <a href="/shop/category/women/">Women</a>
-            <a href="/shop/category/men/">Men</a>
-            <a href="/shop/category/shoes/">Shoes</a>
-            <a href="/shop/category/bags/">Bags</a>
-        </div>
-    </nav>
 </header>
+
+<!-- Mobile drawer is a sibling of the header so it is not clipped by the header's sticky/backdrop-filter stacking context. -->
+<div class="mobile-nav" id="mobileNav" hidden>
+    <div class="mobile-nav__panel" role="dialog" aria-modal="true" aria-label="Site menu">
+        <div class="mobile-nav__head">
+            <span class="eyebrow">Menu</span>
+            <button class="icon-btn" type="button" data-nav-close aria-label="Close menu">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+
+        <nav class="mobile-nav__links" aria-label="Mobile">
+            <a href="{% url 'storefront:shop' %}">Shop All</a>
+
+            {% if nav_categories %}
+                {% for category in nav_categories %}
+                    <a href="{{ category.url }}">{{ category.name }}</a>
+                {% endfor %}
+            {% endif %}
+
+            <a href="{% url 'storefront:home' %}#story">Our Story</a>
+            <a href="{% url 'customers:dashboard' %}">My Account</a>
+            <a href="{% url 'cart:detail' %}">Shopping Bag</a>
+        </nav>
+
+        <form action="{% url 'storefront:search' %}" method="get" class="mobile-nav__search" role="search">
+            <input
+                class="input"
+                type="search"
+                name="q"
+                value="{{ request.GET.q|default:'' }}"
+                placeholder="Search for products..."
+                aria-label="Search products"
+            >
+        </form>
+    </div>
+</div>

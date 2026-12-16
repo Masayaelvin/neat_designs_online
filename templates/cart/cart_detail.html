@@ -7,19 +7,17 @@
     Review the items in your Neat Designs shopping bag.
 {% endblock %}
 
-{% block extra_css %}
-    <link rel="stylesheet" href="{% static 'css/cart.css' %}">
-{% endblock %}
+{% block body_class %}page-bag{% endblock %}
 
 {% block content %}
 
-<section class="cart-section">
-    <div class="container">
+<section class="section section--tight">
+    <div class="wrap">
 
-        <div class="cart-heading">
+        <div class="section__head">
             <div>
-                <p class="cart-eyebrow">YOUR SELECTION</p>
-                <h1>Shopping Bag</h1>
+                <span class="eyebrow">Your selection</span>
+                <h1 class="display-2">Shopping Bag</h1>
                 <p>
                     {% if total_quantity == 1 %}
                         1 item in your bag
@@ -29,8 +27,9 @@
                 </p>
             </div>
 
-            <a href="{% url 'storefront:shop' %}" class="continue-shopping">
+            <a href="{% url 'storefront:shop' %}" class="btn btn--ghost btn--sm">
                 Continue shopping
+                <span class="btn__arrow" aria-hidden="true">&rarr;</span>
             </a>
         </div>
 
@@ -47,12 +46,15 @@
                             >
                                 {% if item.image %}
                                     <img
-                                        src="{{ item.image.image.url }}"
+                                        src="{% if item.image.display_image %}{{ item.image.display_image.url }}{% elif item.image.thumbnail_image %}{{ item.image.thumbnail_image.url }}{% else %}{{ item.image.image.url }}{% endif %}"
                                         alt="{{ item.image.alt_text|default:item.variant.product.name }}"
+                                        loading="lazy"
+                                        width="150"
+                                        height="150"
                                     >
                                 {% else %}
-                                    <div class="cart-image-placeholder">
-                                        Neat Designs
+                                    <div class="product__empty-media">
+                                        <span>{{ item.variant.product.name|slice:":1" }}</span>
                                     </div>
                                 {% endif %}
                             </a>
@@ -60,12 +62,10 @@
                             <div class="cart-item-details">
 
                                 {% if item.variant.product.brand %}
-                                    <p class="cart-item-brand">
-                                        {{ item.variant.product.brand }}
-                                    </p>
+                                    <p class="pdp__brand">{{ item.variant.product.brand }}</p>
                                 {% endif %}
 
-                                <h2>
+                                <h2 class="cart-item-name">
                                     <a href="{% url 'storefront:product_detail' item.variant.product.slug %}">
                                         {{ item.variant.product.name }}
                                     </a>
@@ -82,7 +82,7 @@
                                     </div>
                                 {% endif %}
 
-                                <p class="cart-item-sku">
+                                <p class="cart-item-sku small muted">
                                     SKU: {{ item.variant.sku }}
                                 </p>
 
@@ -107,12 +107,13 @@
                                                 value="{{ item.id }}"
                                             >
 
-                                            <label for="quantity-{{ item.id }}">
+                                            <label class="skip-link" for="quantity-{{ item.id }}">
                                                 Quantity
                                             </label>
 
                                             <input
                                                 id="quantity-{{ item.id }}"
+                                                class="cart-qty-input"
                                                 type="number"
                                                 name="quantity"
                                                 value="{{ item.quantity }}"
@@ -121,7 +122,7 @@
                                                 required
                                             >
 
-                                            <button type="submit">
+                                            <button type="submit" class="btn btn--ghost btn--sm">
                                                 Update
                                             </button>
                                         </form>
@@ -146,16 +147,15 @@
                                             Remove
                                         </button>
                                     </form>
-
                                 </div>
                             </div>
 
                             <div class="cart-item-pricing">
-                               {% if item.status == "available" %}
+                                {% if item.status == "available" %}
                                     <strong>
                                         KSh {{ item.total_price|floatformat:2 }}
                                     </strong>
-                                    <span>
+                                    <span class="small muted">
                                         KSh {{ item.unit_price|floatformat:2 }} each
                                     </span>
                                 {% else %}
@@ -167,8 +167,8 @@
                     {% endfor %}
                 </div>
 
-                <aside class="cart-summary">
-                    <h2>Order Summary</h2>
+                <aside class="cart-summary card">
+                    <h2 class="card__title">Order Summary</h2>
 
                     <div class="cart-summary-row">
                         <span>Items ({{ total_quantity }})</span>
@@ -177,7 +177,7 @@
 
                     <div class="cart-summary-row">
                         <span>Delivery</span>
-                        <span>Calculated at checkout</span>
+                        <span class="muted">Calculated at checkout</span>
                     </div>
 
                     <div class="cart-summary-total">
@@ -185,21 +185,23 @@
                         <strong>KSh {{ subtotal|floatformat:2 }}</strong>
                     </div>
 
-                    <p class="cart-delivery-note">
-                        Nationwide delivery is available. Our standard
-                        delivery rate is KSh 250 for parcels under 4kg.
+                    <p class="cart-delivery-note small muted">
+                        Delivery is calculated at checkout based on your courier
+                        and destination, or you can collect from the shop.
                     </p>
 
                     <a
                         href="{% url 'orders:checkout' %}"
-                        class="cart-checkout-button"
+                        class="btn btn--accent btn--block"
                     >
                         Proceed to checkout
+                        <span class="btn__arrow" aria-hidden="true">&rarr;</span>
                     </a>
 
                     <a
                         href="{% url 'storefront:shop' %}"
-                        class="cart-continue-button"
+                        class="btn btn--ghost btn--block"
+                        style="margin-top: 10px;"
                     >
                         Continue shopping
                     </a>
@@ -210,16 +212,18 @@
         {% else %}
 
             <div class="empty-cart">
-                <div class="empty-cart-icon">&#128722;</div>
-                <h2>Your bag is waiting for something lovely.</h2>
+                <h2 class="display-3">Your bag is waiting for something lovely.</h2>
                 <p>
                     You haven't added anything to your shopping bag yet.
                     Explore our collection and find something you love.
                 </p>
 
-                <a href="{% url 'storefront:shop' %}" class="empty-cart-button">
-                    Explore our collection
-                </a>
+                <div style="margin-top: 26px;">
+                    <a href="{% url 'storefront:shop' %}" class="btn btn--primary">
+                        Explore our collection
+                        <span class="btn__arrow" aria-hidden="true">&rarr;</span>
+                    </a>
+                </div>
             </div>
 
         {% endif %}

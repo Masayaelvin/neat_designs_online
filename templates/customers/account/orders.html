@@ -1,81 +1,81 @@
-
 {% extends "customers/account/base.html" %}
+{% load static %}
 
 {% block title %}My Orders | Neat Designs{% endblock %}
 
 {% block account_content %}
 
-<div class="account-page-heading">
-    <div>
-        <span class="account-eyebrow">YOUR ACCOUNT</span>
-        <h1>My orders</h1>
-        <p>View your purchases and keep track of your orders.</p>
-    </div>
-</div>
+<header class="account-head">
+    <span class="eyebrow">Your account</span>
+    <h1 class="display-2">My orders</h1>
+    <p>View your purchases and keep track of your orders.</p>
+</header>
 
 <section class="account-section">
 
     {% if orders %}
-        <div class="account-section-heading">
-            <h2>Order history</h2>
+        <div class="account-section__head">
+            <h2 class="display-3">Order history</h2>
             <p>{{ orders|length }} order{{ orders|length|pluralize }}</p>
         </div>
 
-        <div class="account-information-card">
+        <div class="order-list">
             {% for order in orders %}
-                <div class="account-information-row">
-                    <div>
-                        <strong>{{ order.order_number }}</strong>
-                        <p>{{ order.created_at|date:"d M Y, H:i" }}</p>
-                        <p>{{ order.get_status_display }}</p>
-                        
-                        {% for item in order.items.all %}
-                            <p>{{ item.product_name }} × {{ item.quantity }}</p>
-                        {% endfor %}
+                <article class="card order-card">
+                    <div class="order-card__main">
+                        <div class="order-card__top">
+                            <h3 class="order-card__number">{{ order.order_number }}</h3>
 
-                        {% if order.latest_payment %}
-                            <small>
-                                Payment:
-                                {{ order.latest_payment.get_status_display }}
-                            </small>
-                        {% else %}
-                            <small>Payment: Not initiated</small>
-                        {% endif %}
+                            {% with status=order.status %}
+                                <span class="badge {% if status == 'paid' or status == 'delivered' %}badge--success{% elif status == 'cancelled' or status == 'expired' %}badge--danger{% elif status == 'payment_review' or status == 'pending_payment' %}badge--warning{% elif status == 'processing' or status == 'dispatched' %}badge--info{% else %}badge--neutral{% endif %}">
+                                    {{ order.get_status_display }}
+                                </span>
+                            {% endwith %}
+                        </div>
+
+                        <p class="order-card__date">{{ order.created_at|date:"d M Y, H:i" }}</p>
+
+                        <ul class="order-card__items">
+                            {% for item in order.items.all %}
+                                <li>{{ item.product_name }} <span aria-hidden="true">&times;</span> {{ item.quantity }}</li>
+                            {% endfor %}
+                        </ul>
+
+                        <p class="order-card__payment">
+                            {% if order.latest_payment %}
+                                <span class="badge {% if order.latest_payment.status == 'successful' %}badge--success{% elif order.latest_payment.status == 'failed' or order.latest_payment.status == 'expired' or order.latest_payment.status == 'cancelled' %}badge--danger{% elif order.latest_payment.status == 'refunded' %}badge--info{% else %}badge--warning{% endif %}">
+                                    Payment: {{ order.latest_payment.get_status_display }}
+                                </span>
+                            {% else %}
+                                <span class="badge badge--neutral">Payment: Not initiated</span>
+                            {% endif %}
+                        </p>
                     </div>
 
-                    <div>
-                        <strong>
-                            KSh {{ order.total|floatformat:2 }}
-                        </strong>
-
-                        <p>
-                            {{ order.items.count }}
-                            item{{ order.items.count|pluralize }}
-                        </p>
-
-                        <a
-                            href="{% url 'customers:order_detail' order.id %}"
-                            class="account-text-link"
-                        >
-                            View order →
+                    <div class="order-card__side">
+                        <strong class="order-card__total">KSh {{ order.total|floatformat:2 }}</strong>
+                        <span class="order-card__count">
+                            {{ order.items.count }} item{{ order.items.count|pluralize }}
+                        </span>
+                        <a href="{% url 'customers:order_detail' order.id %}" class="btn btn--ghost btn--sm">
+                            View order <span aria-hidden="true">&rarr;</span>
                         </a>
                     </div>
-                </div>
+                </article>
             {% endfor %}
         </div>
 
     {% else %}
-        <div class="account-empty-state">
-            <div class="empty-state-icon">▤</div>
+        <div class="account-empty">
+            <span class="account-empty__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M5 8.5h14l-1.2 11.5H6.2z"></path>
+                    <path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"></path>
+                </svg>
+            </span>
             <h3>You haven't placed any orders yet</h3>
-            <p>
-                Your purchases will appear here once you place an order.
-            </p>
-
-            <a
-                href="{% url 'storefront:home' %}"
-                class="account-primary-button"
-            >
+            <p>Your purchases will appear here once you place an order.</p>
+            <a href="{% url 'storefront:home' %}" class="btn btn--primary">
                 Start shopping
             </a>
         </div>

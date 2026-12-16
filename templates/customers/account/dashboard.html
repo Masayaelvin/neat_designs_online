@@ -1,101 +1,123 @@
-
 {% extends "customers/account/base.html" %}
+{% load static %}
 
 {% block title %}My Account | Neat Designs{% endblock %}
 
 {% block account_content %}
 
-<!-- Page heading -->
-<div class="account-page-heading">
-    <div>
-        <span class="account-eyebrow">YOUR ACCOUNT</span>
-        <h1>Welcome back, {{ request.user.first_name|default:"there" }}.</h1>
-        <p>Manage your personal information and shopping experience.</p>
-    </div>
-</div>
+<header class="account-head">
+    <span class="eyebrow">Your account</span>
+    <h1 class="display-2">Welcome back, {{ request.user.first_name|default:"there" }}.</h1>
+    <p>Manage your personal information and shopping experience.</p>
+</header>
 
 <!-- Quick access -->
-<section class="account-section">
-    <div class="account-section-heading">
-        <h2>Account overview</h2>
+<section class="account-section" aria-labelledby="overview-heading">
+    <div class="account-section__head">
+        <h2 id="overview-heading" class="display-3">Account overview</h2>
         <p>Your account, all in one place.</p>
     </div>
 
-    <div class="account-overview-grid">
+    <div class="account-overview">
 
-        <a href="{% url 'customers:profile' %}" class="account-overview-card">
-            <div class="overview-card-icon">♙</div>
-            <div>
-                <h3>Personal details</h3>
-                <p>Update your name, phone number and personal information.</p>
-            </div>
-            <span class="overview-card-arrow">→</span>
+        <a href="{% url 'customers:profile' %}" class="overview-card">
+            <span class="overview-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <circle cx="12" cy="8" r="3.6"></circle>
+                    <path d="M4.8 20c.9-3.8 3.7-5.8 7.2-5.8s6.3 2 7.2 5.8"></path>
+                </svg>
+            </span>
+            <span class="overview-card__body">
+                <strong>Personal details</strong>
+                <span>Update your name, phone number and personal information.</span>
+            </span>
+            <span class="overview-card__arrow" aria-hidden="true">&rarr;</span>
         </a>
 
-        <a href="{% url 'customers:address_list' %}" class="account-overview-card">
-            <div class="overview-card-icon">⌖</div>
-            <div>
-                <h3>Delivery addresses</h3>
-                <p>Manage your saved delivery locations.</p>
-            </div>
-            <span class="overview-card-arrow">→</span>
+        <a href="{% url 'customers:address_list' %}" class="overview-card">
+            <span class="overview-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"></path>
+                    <circle cx="12" cy="10" r="2.3"></circle>
+                </svg>
+            </span>
+            <span class="overview-card__body">
+                <strong>Delivery addresses</strong>
+                <span>Manage your saved delivery locations.</span>
+            </span>
+            <span class="overview-card__arrow" aria-hidden="true">&rarr;</span>
         </a>
 
-        <a href="{% url 'customers:orders' %}" class="account-overview-card">
-            <div class="overview-card-icon">▤</div>
-            <div>
-                <h3>My orders</h3>
-                <p>View your purchases and track your orders.</p>
-            </div>
-            <span class="overview-card-arrow">→</span>
+        <a href="{% url 'customers:orders' %}" class="overview-card">
+            <span class="overview-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M5 8.5h14l-1.2 11.5H6.2z"></path>
+                    <path d="M9 8.5V7a3 3 0 0 1 6 0v1.5"></path>
+                </svg>
+            </span>
+            <span class="overview-card__body">
+                <strong>My orders</strong>
+                <span>View your purchases and track your orders.</span>
+            </span>
+            <span class="overview-card__arrow" aria-hidden="true">&rarr;</span>
         </a>
 
-        <a href="{% url 'customers:security' %}" class="account-overview-card">
-            <div class="overview-card-icon">♧</div>
-            <div>
-                <h3>Account security</h3>
-                <p>Manage your password and account access.</p>
-            </div>
-            <span class="overview-card-arrow">→</span>
+        <a href="{% url 'customers:security' %}" class="overview-card">
+            <span class="overview-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M12 3.5 5 6v5.4c0 4.3 2.9 7.7 7 9.1 4.1-1.4 7-4.8 7-9.1V6z"></path>
+                    <path d="m9 12 2.1 2.1L15.2 10"></path>
+                </svg>
+            </span>
+            <span class="overview-card__body">
+                <strong>Account security</strong>
+                <span>Manage your password and account access.</span>
+            </span>
+            <span class="overview-card__arrow" aria-hidden="true">&rarr;</span>
         </a>
 
     </div>
 </section>
 
 <!-- Delivery address -->
-<section class="account-section">
-    <div class="account-section-heading account-heading-row">
+<section class="account-section" aria-labelledby="address-heading">
+    <div class="account-section__head account-section__head--row">
         <div>
-            <h2>Default delivery address</h2>
+            <h2 id="address-heading" class="display-3">Default delivery address</h2>
             <p>Where should we deliver your next order?</p>
         </div>
 
-        <a href="{% url 'customers:address_list' %}" class="account-text-link">
-            Manage addresses →
+        <a href="{% url 'customers:address_list' %}" class="text-link">
+            Manage addresses <span aria-hidden="true">&rarr;</span>
         </a>
     </div>
 
     {% if default_address %}
-        <div class="account-address-card">
-            <div class="address-card-top">
-                <span class="address-label">{{ default_address.get_label_display }}</span>
-                <span class="address-default-badge">DEFAULT</span>
+        <div class="card account-card">
+            <div class="account-card__top">
+                <span class="badge badge--neutral">{{ default_address.get_label_display }}</span>
+                <span class="badge badge--accent">Default</span>
             </div>
 
-            <h3>{{ default_address.recipient_name }}</h3>
-            <p>{{ default_address.recipient_phone }}</p>
-            <p>
+            <h3 class="account-card__title">{{ default_address.recipient_name }}</h3>
+            <p class="account-card__line">{{ default_address.recipient_phone }}</p>
+            <p class="account-card__line">
                 {{ default_address.estate }},
                 {{ default_address.town }},
                 {{ default_address.county }}
             </p>
         </div>
     {% else %}
-        <div class="account-empty-state">
-            <div class="empty-state-icon">⌖</div>
+        <div class="account-empty">
+            <span class="account-empty__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"></path>
+                    <circle cx="12" cy="10" r="2.3"></circle>
+                </svg>
+            </span>
             <h3>No delivery address saved</h3>
             <p>Add a delivery address to make your future checkout faster.</p>
-            <a href="{% url 'customers:address_create' %}" class="account-primary-button">
+            <a href="{% url 'customers:address_create' %}" class="btn btn--primary">
                 Add delivery address
             </a>
         </div>
@@ -103,37 +125,33 @@
 </section>
 
 <!-- Account information -->
-<section class="account-section">
-    <div class="account-section-heading">
-        <h2>Account information</h2>
+<section class="account-section" aria-labelledby="info-heading">
+    <div class="account-section__head">
+        <h2 id="info-heading" class="display-3">Account information</h2>
         <p>Your registered account details.</p>
     </div>
 
-    <div class="account-information-card">
-        <div class="account-information-row">
-            <span>Email address</span>
-            <strong>{{ request.user.email }}</strong>
+    <dl class="card account-info">
+        <div class="account-info__row">
+            <dt>Email address</dt>
+            <dd>{{ request.user.email }}</dd>
         </div>
 
-        <div class="account-information-row">
-            <span>Full name</span>
-            <strong>
-                {{ request.user.get_full_name|default:"Not provided" }}
-            </strong>
+        <div class="account-info__row">
+            <dt>Full name</dt>
+            <dd>{{ request.user.get_full_name|default:"Not provided" }}</dd>
         </div>
 
-        <div class="account-information-row">
-            <span>Phone number</span>
-            <strong>
-                {{ request.user.customer_profile.phone_number|default:"Not provided" }}
-            </strong>
+        <div class="account-info__row">
+            <dt>Phone number</dt>
+            <dd>{{ request.user.customer_profile.phone_number|default:"Not provided" }}</dd>
         </div>
 
-        <div class="account-information-row">
-            <span>Member since</span>
-            <strong>{{ request.user.date_joined|date:"F Y" }}</strong>
+        <div class="account-info__row">
+            <dt>Member since</dt>
+            <dd>{{ request.user.date_joined|date:"F Y" }}</dd>
         </div>
-    </div>
+    </dl>
 </section>
 
 {% endblock %}
