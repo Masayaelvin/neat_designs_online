@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
+from django.test import TestCase, RequestFactory, override_settings
 from django.utils import timezone
 
 from apps.cart.models import Cart, CartItem
@@ -24,7 +24,11 @@ from apps.orders.providers.paystack_provider import PaystackError
 from apps.orders.services.inventory_service import get_available_stock
 from apps.orders.models import Order, OrderItem, Payment
 from apps.orders.payment_choices import PaymentMethod, PaymentStatus
-from apps.orders.services.payment_service import initiate_payment
+from apps.orders.services.payment_service import (
+    initiate_payment,
+    start_mpesa_payment,
+)
+from apps.orders.providers.daraja_provider import DarajaError
 import hashlib
 import hmac
 import json
@@ -811,6 +815,147 @@ class CreateOrderFromCartTests(TestCase):
         self.assertEqual(self.variant.stock_quantity, 1)
 
     @patch("apps.orders.views.start_card_payment")
+    def test_proceed_to_payment_routes_card_to_paystack(
+        self,
+        mock_start_payment,
+    ):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        checkout_url = "https://checkout.paystack.com/test-session"
+        mock_start_payment.return_value = {
+            "payment": None,
+            "authorization_url": checkout_url,
+        }
+
+        response = self.client.post(
+            reverse(
+                "orders:proceed_to_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"payment_method": "card"},
+        )
+
+        self.assertRedirects(
+            response,
+            checkout_url,
+            fetch_redirect_response=False,
+        )
+        mock_start_payment.assert_called_once()
+
+    @patch("apps.orders.views.start_mpesa_payment")
+    def test_proceed_to_payment_routes_mpesa_to_daraja(
+        self,
+        mock_start_payment,
+    ):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        mock_start_payment.return_value = {
+            "payment": None,
+            "customer_message": "STK Push sent.",
+            "pending_confirmation": False,
+        }
+
+        response = self.client.post(
+            reverse(
+                "orders:proceed_to_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {
+                "payment_method": "mpesa",
+                "phone_number": "0712345678",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "orders:confirmation",
+                kwargs={"order_id": order.pk},
+            ),
+        )
+        mock_start_payment.assert_called_once()
+        self.assertEqual(
+            mock_start_payment.call_args.kwargs["phone_number"],
+            "0712345678",
+        )
+
+    def test_proceed_to_payment_rejects_invalid_method(self):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "orders:proceed_to_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"payment_method": "bitcoin"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "orders:confirmation",
+                kwargs={"order_id": order.pk},
+            ),
+        )
+        self.assertTrue(
+            any(
+                "valid payment method" in str(message)
+                for message in response.wsgi_request._messages
+            )
+        )
+
+    def test_proceed_to_payment_requires_login(self):
+        order = self.create_shop_collection_order()
+
+        response = self.client.post(
+            reverse(
+                "orders:proceed_to_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"payment_method": "card"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_customer_cannot_proceed_with_another_customers_order(self):
+        order = self.create_shop_collection_order()
+
+        other_user = get_user_model().objects.create_user(
+            email="other-payment@example.com",
+            password="test-password",
+        )
+        order.customer = other_user
+        order.save(update_fields=["customer"])
+
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "orders:proceed_to_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"payment_method": "card"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_proceed_to_payment_rejects_get_requests(self):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse(
+                "orders:proceed_to_payment",
+                kwargs={"order_id": order.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
+
+    @patch("apps.orders.views.start_card_payment")
     def test_customer_can_start_card_payment(
         self,
         mock_start_payment,
@@ -839,6 +984,181 @@ class CreateOrderFromCartTests(TestCase):
         )
 
         mock_start_payment.assert_called_once()
+
+    @patch("apps.orders.views.start_mpesa_payment")
+    def test_customer_can_start_mpesa_payment(self, mock_start_payment):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        mock_start_payment.return_value = {
+            "payment": None,
+            "customer_message": "STK Push sent.",
+            "pending_confirmation": False,
+        }
+
+        response = self.client.post(
+            reverse(
+                "orders:start_mpesa_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"phone_number": "0712345678"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "orders:confirmation",
+                kwargs={"order_id": order.pk},
+            ),
+        )
+
+        mock_start_payment.assert_called_once()
+        self.assertEqual(
+            mock_start_payment.call_args.kwargs["phone_number"],
+            "0712345678",
+        )
+
+    @patch("apps.orders.views.start_mpesa_payment")
+    def test_uncertain_mpesa_initiation_returns_to_confirmation(
+        self,
+        mock_start_payment,
+    ):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        mock_start_payment.return_value = {
+            "payment": None,
+            "customer_message": "Please wait. Do not retry yet.",
+            "pending_confirmation": True,
+        }
+
+        response = self.client.post(
+            reverse(
+                "orders:start_mpesa_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"phone_number": "0712345678"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "orders:confirmation",
+                kwargs={"order_id": order.pk},
+            ),
+        )
+
+        self.assertTrue(
+            any(
+                "Do not retry yet." in str(message)
+                for message in response.wsgi_request._messages
+            )
+        )
+
+    @patch("apps.orders.views.start_mpesa_payment")
+    def test_mpesa_validation_error_returns_to_confirmation(
+        self,
+        mock_start_payment,
+    ):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        mock_start_payment.side_effect = ValidationError(
+            "Invalid phone number."
+        )
+
+        response = self.client.post(
+            reverse(
+                "orders:start_mpesa_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"phone_number": "invalid"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "orders:confirmation",
+                kwargs={"order_id": order.pk},
+            ),
+        )
+
+    @patch("apps.orders.views.start_mpesa_payment")
+    def test_mpesa_provider_error_returns_to_confirmation(
+        self,
+        mock_start_payment,
+    ):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        mock_start_payment.side_effect = DarajaError(
+            "Provider rejected the request."
+        )
+
+        response = self.client.post(
+            reverse(
+                "orders:start_mpesa_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"phone_number": "0712345678"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "orders:confirmation",
+                kwargs={"order_id": order.pk},
+            ),
+        )
+
+    def test_customer_cannot_start_another_customers_mpesa_payment(self):
+        order = self.create_shop_collection_order()
+
+        other_user = get_user_model().objects.create_user(
+            email="other-mpesa@example.com",
+            password="test-password",
+        )
+
+        order.customer = other_user
+        order.save(update_fields=["customer"])
+
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "orders:start_mpesa_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"phone_number": "0712345678"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_mpesa_payment_requires_login(self):
+        order = self.create_shop_collection_order()
+
+        response = self.client.post(
+            reverse(
+                "orders:start_mpesa_payment",
+                kwargs={"order_id": order.pk},
+            ),
+            {"phone_number": "0712345678"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_mpesa_payment_rejects_get_requests(self):
+        order = self.create_shop_collection_order()
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse(
+                "orders:start_mpesa_payment",
+                kwargs={"order_id": order.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 405)
 
     def test_customer_cannot_start_another_customers_payment(self):
         order = self.create_shop_collection_order()
@@ -1128,3 +1448,88 @@ class CreateOrderFromCartTests(TestCase):
         self.assertEqual(self.variant.stock_quantity, 8)
         self.assertEqual(order.status, OrderStatus.PAID)
         self.assertEqual(payment.status, PaymentStatus.SUCCESSFUL)
+
+    @override_settings(
+        DARAJA_CALLBACK_URL="https://testserver/checkout/payment/daraja/callback/"
+    )
+    @patch("apps.orders.services.payment_service.initiate_stk_push")
+    def test_mpesa_payment_uses_configured_callback_url(
+        self,
+        mock_stk_push,
+    ):
+        mock_stk_push.return_value = {
+            "merchant_request_id": "MERCHANT123",
+            "checkout_request_id": "CHECKOUT123",
+            "customer_message": "Success. Request accepted.",
+        }
+
+        order = self.create_shop_collection_order()
+        request = RequestFactory().post("/checkout/")
+
+        result = start_mpesa_payment(
+            order_id=order.pk,
+            user=self.user,
+            phone_number="0712345678",
+            request=request,
+        )
+
+        self.assertEqual(result["payment"].status, PaymentStatus.PROCESSING)
+        self.assertFalse(result["pending_confirmation"])
+
+        self.assertEqual(
+            mock_stk_push.call_args.kwargs["callback_url"],
+            "https://testserver/checkout/payment/daraja/callback/",
+        )
+
+    @override_settings(DARAJA_CALLBACK_URL="")
+    @patch("apps.orders.services.payment_service.initiate_stk_push")
+    def test_mpesa_payment_falls_back_to_request_callback_url(
+        self,
+        mock_stk_push,
+    ):
+        mock_stk_push.return_value = {
+            "merchant_request_id": "MERCHANT123",
+            "checkout_request_id": "CHECKOUT123",
+            "customer_message": "Success. Request accepted.",
+        }
+
+        order = self.create_shop_collection_order()
+        request = RequestFactory().post(
+            "/checkout/",
+            HTTP_HOST="testserver",
+            secure=True,
+        )
+
+        start_mpesa_payment(
+            order_id=order.pk,
+            user=self.user,
+            phone_number="0712345678",
+            request=request,
+        )
+
+        self.assertEqual(
+            mock_stk_push.call_args.kwargs["callback_url"],
+            "https://testserver/checkout/payment/daraja/callback/",
+        )
+
+    @override_settings(
+        DARAJA_CALLBACK_URL="http://payments.example.com/payment/daraja/callback/"
+    )
+    @patch("apps.orders.services.payment_service.initiate_stk_push")
+    def test_mpesa_payment_rejects_non_https_callback_url(
+        self,
+        mock_stk_push,
+    ):
+        order = self.create_shop_collection_order()
+        request = RequestFactory().post("/checkout/", secure=True)
+
+        with self.assertRaises(ValidationError):
+            start_mpesa_payment(
+                order_id=order.pk,
+                user=self.user,
+                phone_number="0712345678",
+                request=request,
+            )
+
+        mock_stk_push.assert_not_called()
+        self.assertEqual(Payment.objects.count(), 0)    

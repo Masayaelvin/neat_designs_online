@@ -175,3 +175,6 @@ Recommended next steps:
 1. Run `python manage.py collectstatic` in the target environment.
 2. Verify the deployed site against the `Neat_Designs_UI` reference in a browser.
 3. Add the newsletter backend and real client feedback collection when those features are prioritised.
+
+
+
