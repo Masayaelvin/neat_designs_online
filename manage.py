@@ -4,9 +4,18 @@ import os
 import sys
 
 
+def default_settings_module(argv):
+    if argv and argv[0] == "test":
+        return "config.settings.test"
+    return "config.settings.development"
+
+
 def main():
     """Run administrative tasks."""
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.development')
+    os.environ.setdefault(
+        "DJANGO_SETTINGS_MODULE",
+        default_settings_module(sys.argv[1:]),
+    )
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:

@@ -17,7 +17,9 @@ from dotenv import load_dotenv
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-load_dotenv(os.path.join(BASE_DIR, '.env'))
+_settings_module = os.getenv("DJANGO_SETTINGS_MODULE", "")
+if _settings_module != "config.settings.test":
+    load_dotenv(os.path.join(BASE_DIR, '.env'))
 
 # Paystack configuration
 PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "")
@@ -230,5 +232,25 @@ MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_URL = '/media/'
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
+
+# Safaricom Daraja configuration
+DARAJA_BASE_URL = os.getenv(
+    "DARAJA_BASE_URL",
+    "https://sandbox.safaricom.co.ke",
+)
+DARAJA_CONSUMER_KEY = os.getenv("DARAJA_CONSUMER_KEY", "")
+DARAJA_CONSUMER_SECRET = os.getenv("DARAJA_CONSUMER_SECRET", "")
+DARAJA_BUSINESS_SHORTCODE = os.getenv(
+    "DARAJA_BUSINESS_SHORTCODE",
+    "",
+)
+DARAJA_TILL_NUMBER = os.getenv("DARAJA_TILL_NUMBER", "")
+DARAJA_TRANSACTION_TYPE = os.getenv(
+    "DARAJA_TRANSACTION_TYPE",
+    "CustomerBuyGoodsOnline",
+)
+DARAJA_PARTY_B = os.getenv("DARAJA_PARTY_B", "")
+DARAJA_PASSKEY = os.getenv("DARAJA_PASSKEY", "")
+DARAJA_CALLBACK_URL = os.getenv("DARAJA_CALLBACK_URL", "")
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
