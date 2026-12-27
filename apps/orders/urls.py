@@ -27,4 +27,19 @@ urlpatterns = [
         views.paystack_webhook,
         name="paystack_webhook",
     ),
+    path(
+        "payment/<uuid:order_id>/proceed/",
+        views.proceed_to_payment_view,
+        name="proceed_to_payment",
+    ),
+    path(
+        "payment/daraja/callback/",
+        views.daraja_callback,
+        name="daraja_callback",
+    ),
+    path(
+        "payment/<uuid:order_id>/mpesa/",
+        views.start_mpesa_payment_view,
+        name="start_mpesa_payment",
+    ),
 ]

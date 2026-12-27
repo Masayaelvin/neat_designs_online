@@ -8,8 +8,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 import json
 from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
+from django.http import HttpResponse, JsonResponse
 
 from apps.cart.models import Cart
+from apps.orders.providers.daraja_provider import DarajaError
+from apps.orders.services.payment_service import start_mpesa_payment
 from apps.catalogue.models import ProductImage, VariantOptionValue
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
@@ -18,11 +21,28 @@ from apps.delivery.services.delivery_service import (
     get_delivery_options,
     get_shop_collection_fee,
 )
+from apps.orders.services.daraja_service import process_daraja_callback
 import logging
 
 from apps.orders.models import Order, Payment
 from apps.orders.services import create_order_from_cart
 from django.views.decorators.http import require_POST
+
+
+def _mpesa_customer_error(exc):
+    provider_description = getattr(
+        exc,
+        "provider_result_description",
+        None,
+    )
+    if provider_description:
+        return str(provider_description)
+
+    return (
+        "We could not start your M-Pesa payment. "
+        "Please try again. If you received an M-Pesa prompt "
+        "or may have been charged, contact us before retrying."
+    )
 
 from apps.orders.choices import OrderStatus
 from apps.orders.providers.paystack_provider import (
@@ -316,11 +336,19 @@ def order_confirmation(request, order_id):
         pk=order_id,
         customer=request.user,
     )
+    latest_payment = (
+        Payment.objects.filter(order=order)
+        .order_by("-created_at")
+        .first()
+    )
 
     return render(
         request,
         "orders/confirmation.html",
-        {"order": order},
+        {
+            "order": order,
+            "latest_payment": latest_payment,
+        },
     )
 
 @login_required
@@ -494,3 +522,181 @@ def paystack_webhook(request):
         return HttpResponse(status=200)
 
     return HttpResponse(status=200)
+
+@csrf_exempt
+@require_POST
+def daraja_callback(request):
+    """
+    Receive and reconcile Safaricom Daraja STK Push callbacks.
+
+    This endpoint is public because Safaricom calls it directly.
+    """
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        logger.warning("Received malformed Daraja callback JSON.")
+        return JsonResponse(
+            {
+                "ResultCode": 1,
+                "ResultDesc": "Invalid JSON payload.",
+            },
+            status=400,
+        )
+
+    result = process_daraja_callback(payload)
+
+    if result == "invalid":
+        logger.warning("Received an invalid Daraja callback structure.")
+        return JsonResponse(
+            {
+                "ResultCode": 1,
+                "ResultDesc": "Invalid callback payload.",
+            },
+            status=400,
+        )
+
+    logger.info(
+        "Daraja callback received and processed with outcome: %s",
+        result,
+    )
+
+    return JsonResponse(
+        {
+            "ResultCode": 0,
+            "ResultDesc": "Accepted",
+        },
+        status=200,
+    )
+
+@login_required
+@require_POST
+def proceed_to_payment_view(request, order_id):
+    """Route the customer to their selected payment provider."""
+
+    order = get_object_or_404(
+        Order,
+        pk=order_id,
+        customer=request.user,
+    )
+
+    payment_method = request.POST.get("payment_method", "").strip()
+
+    if payment_method == "card":
+        try:
+            result = start_card_payment(
+                order_id=order.pk,
+                user=request.user,
+                request=request,
+            )
+
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+
+        except PaystackError:
+            logger.exception(
+                "Could not initialize Paystack payment for order %s",
+                order.order_number,
+            )
+            messages.error(
+                request,
+                "We could not start your card checkout. "
+                "Please contact us before attempting another payment.",
+            )
+
+        else:
+            return redirect(result["authorization_url"])
+
+    elif payment_method == "mpesa":
+        try:
+            result = start_mpesa_payment(
+                order_id=order.pk,
+                user=request.user,
+                phone_number=request.POST.get("phone_number", ""),
+                request=request,
+            )
+
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+
+        except DarajaError as exc:
+            logger.exception(
+                "Could not initialize M-Pesa payment for order %s",
+                order.order_number,
+            )
+            messages.error(
+                request,
+                _mpesa_customer_error(exc),
+            )
+
+        else:
+            if result["pending_confirmation"]:
+                messages.warning(
+                    request,
+                    result["customer_message"],
+                )
+            else:
+                messages.info(
+                    request,
+                    "M-Pesa payment request sent. "
+                    "Check your phone and follow the prompt to complete payment. "
+                    "Your order will update after payment is confirmed.",
+                )
+
+    else:
+        messages.error(request, "Please select a valid payment method.")
+
+    return redirect(
+        "orders:confirmation",
+        order_id=order.pk,
+    )
+    
+@login_required
+@require_POST
+def start_mpesa_payment_view(request, order_id):
+    """Initiate an M-Pesa STK Push for the customer's order."""
+
+    order = get_object_or_404(
+        Order,
+        pk=order_id,
+        customer=request.user,
+    )
+
+    try:
+        result = start_mpesa_payment(
+            order_id=order.pk,
+            user=request.user,
+            phone_number=request.POST.get("phone_number", ""),
+            request=request,
+        )
+
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+
+    except DarajaError as exc:
+        logger.exception(
+            "Could not initialize M-Pesa payment for order %s",
+            order.order_number,
+        )
+        messages.error(
+            request,
+            _mpesa_customer_error(exc),
+        )
+
+    else:
+        if result["pending_confirmation"]:
+            messages.warning(
+                request,
+                result["customer_message"],
+            )
+        else:
+            messages.info(
+                request,
+                "M-Pesa payment request sent. "
+                "Check your phone and follow the prompt to complete payment. "
+                "Your order will update after payment is confirmed.",
+            )
+
+    return redirect(
+        "orders:confirmation",
+        order_id=order.pk,
+    )

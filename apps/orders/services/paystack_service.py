@@ -1,13 +1,8 @@
 import logging
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.urls import reverse
-from django.utils import timezone
 
-from apps.catalogue.models import ProductVariant
-from apps.orders.choices import OrderStatus
-from apps.orders.models import Order, OrderItem, Payment
 from apps.orders.payment_choices import PaymentMethod, PaymentStatus
 from apps.orders.providers.paystack_provider import (
     PaystackError,
@@ -15,6 +10,12 @@ from apps.orders.providers.paystack_provider import (
     verify_transaction,
 )
 from apps.orders.services.payment_service import initiate_payment
+
+from apps.orders.models import Payment
+from apps.orders.services.payment_service import (
+    initiate_payment,
+    process_verified_payment,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -78,105 +79,25 @@ def _validate_verified_transaction(payment, data):
         raise ValidationError("Payment amount does not match the order.")
 
 
+
 def verify_and_process_payment(*, reference):
     """
-    Verify a Paystack transaction and safely process its local payment.
-
-    Physical stock is deducted only after successful verification.
-    Duplicate callbacks cannot deduct stock twice.
+    Verify a Paystack transaction and delegate payment completion
+    to the shared payment service.
     """
     try:
-        payment = Payment.objects.select_related("order").get(
+        payment = Payment.objects.get(
             provider_reference=reference,
         )
     except Payment.DoesNotExist as exc:
-        raise ValidationError("Payment reference was not found.") from exc
+        raise ValidationError(
+            "Payment reference was not found."
+        ) from exc
 
     verified_data = verify_transaction(reference=reference)
     _validate_verified_transaction(payment, verified_data)
 
-    with transaction.atomic():
-        order = Order.objects.select_for_update().get(
-            pk=payment.order_id
-        )
-        payment = Payment.objects.select_for_update().get(
-            pk=payment.pk
-        )
-
-        if payment.status == PaymentStatus.SUCCESSFUL:
-            return payment
-
-        payment.status = PaymentStatus.SUCCESSFUL
-        payment.provider_transaction_id = str(
-            verified_data.get("id", "")
-        )
-        payment.failure_reason = ""
-        payment.save(
-            update_fields=[
-                "status",
-                "provider_transaction_id",
-                "failure_reason",
-                "updated_at",
-            ]
-        )
-
-        if order.status == OrderStatus.PAID:
-            logger.warning(
-                "Additional successful payment %s for already-paid order %s",
-                payment.pk,
-                order.order_number,
-            )
-            return payment
-
-        if (
-            order.status != OrderStatus.PENDING_PAYMENT
-            or order.reservation_expires_at is None
-            or order.reservation_expires_at <= timezone.now()
-        ):
-            order.status = OrderStatus.PAYMENT_REVIEW
-            order.save(update_fields=["status", "updated_at"])
-            return payment
-
-        order_items = list(
-            OrderItem.objects.filter(order=order).order_by("pk")
-        )
-        variant_ids = sorted({
-            item.variant_id
-            for item in order_items
-            if item.variant_id is not None
-        })
-        variants = list(
-            ProductVariant.objects.select_for_update()
-            .filter(pk__in=variant_ids)
-            .order_by("pk")
-        )
-        variants_by_id = {variant.pk: variant for variant in variants}
-
-        stock_is_available = bool(order_items)
-        for item in order_items:
-            variant = variants_by_id.get(item.variant_id)
-            if variant is None or variant.stock_quantity < item.quantity:
-                stock_is_available = False
-                break
-
-        if not stock_is_available:
-            order.status = OrderStatus.PAYMENT_REVIEW
-            order.save(update_fields=["status", "updated_at"])
-            return payment
-
-        for item in order_items:
-            variant = variants_by_id[item.variant_id]
-            variant.stock_quantity -= item.quantity
-            variant.save(update_fields=["stock_quantity", "updated_at"])
-
-        order.status = OrderStatus.PAID
-        order.reservation_expires_at = None
-        order.save(
-            update_fields=[
-                "status",
-                "reservation_expires_at",
-                "updated_at",
-            ]
-        )
-
-    return payment
+    return process_verified_payment(
+        payment=payment,
+        provider_transaction_id=verified_data.get("id", ""),
+    )

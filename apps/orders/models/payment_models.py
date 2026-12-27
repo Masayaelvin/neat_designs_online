@@ -49,12 +49,36 @@ class Payment(models.Model):
         blank=True,
         db_index=True,
     )
+    provider_request_id = models.CharField(
+        max_length=150,
+        blank=True,
+        db_index=True,
+    )
     provider_transaction_id = models.CharField(
         max_length=150,
         blank=True,
         db_index=True,
     )
+    provider_phone_number = models.CharField(
+        max_length=20,
+        blank=True,
+    )
+    provider_metadata = models.JSONField(
+        default=dict,
+        blank=True,
+    )
 
+    reconciliation_status = models.CharField(
+        max_length=20,
+        choices=[
+            ("not_required", "Not required"),
+            ("pending", "Pending"),
+            ("manual_review", "Manual review"),
+            ("resolved", "Resolved"),
+        ],
+        default="not_required",
+        db_index=True,
+    )
     failure_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

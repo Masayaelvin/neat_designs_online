@@ -29,22 +29,82 @@
 
             <div>
                 <!-- Payment -->
-                {% if order.status == "pending_payment" %}
+                {% if latest_payment.method == "mpesa" and latest_payment.status == "failed" and latest_payment.reconciliation_status == "resolved" %}
+                    <div class="confirm-payment confirm-payment--expired">
+                        <h2>M-Pesa payment failed</h2>
+                        <p>{{ latest_payment.failure_reason|default:"M-Pesa payment was not completed." }}</p>
+                    </div>
+                {% elif latest_payment.method == "mpesa" and latest_payment.status == "processing" %}
+                    <div class="confirm-payment confirm-payment--review">
+                        <h2>Payment verification pending</h2>
+                        <p>
+                            Your M-Pesa result is being verified.
+                            Please wait before retrying or contact us if support is needed.
+                        </p>
+                    </div>
+                {% elif latest_payment.method == "mpesa" and latest_payment.reconciliation_status == "manual_review" %}
+                    <div class="confirm-payment confirm-payment--review">
+                        <h2>Payment verification pending</h2>
+                        <p>
+                            Your M-Pesa result is being verified.
+                            Please wait before retrying or contact us if support is needed.
+                        </p>
+                    </div>
+                {% elif order.status == "pending_payment" %}
                     <div class="confirm-payment">
                         <h2>Complete your payment</h2>
                         <p>
-                            You are about to make a secure payment for your order.
-                            Choose your preferred payment method on the Paystack checkout page.
+                            Select your preferred payment method to complete
+                            your order securely.
                         </p>
 
                         <form
+                            id="payment-method-form"
                             method="post"
-                            action="{% url 'orders:start_card_payment' order.id %}"
+                            action="{% url 'orders:proceed_to_payment' order.id %}"
                         >
                             {% csrf_token %}
 
+                            <div class="field">
+                                <label class="field__label" for="payment-method">
+                                    Payment method
+                                </label>
+
+                                <select
+                                    id="payment-method"
+                                    name="payment_method"
+                                    class="form-input"
+                                    required
+                                >
+                                    <option value="mpesa">M-Pesa</option>
+                                    <option value="card">Card</option>
+                                </select>
+                            </div>
+
+                            <div class="field" id="mpesa-phone-field">
+                                <label class="field__label" for="mpesa-phone-number">
+                                    M-Pesa phone number
+                                </label>
+
+                                <input
+                                    id="mpesa-phone-number"
+                                    class="form-input"
+                                    type="tel"
+                                    name="phone_number"
+                                    value="{{ order.recipient_phone }}"
+                                    placeholder="0712345678"
+                                    autocomplete="tel"
+                                    inputmode="tel"
+                                >
+                            </div>
+
+                            <p>
+                                Amount to pay:
+                                <strong>KSh {{ order.total|floatformat:2 }}</strong>
+                            </p>
+
                             <button type="submit" class="btn btn--accent">
-                                Pay KSh {{ order.total|floatformat:2 }} by Card
+                                Proceed to Pay
                             </button>
                         </form>
                     </div>
@@ -75,11 +135,10 @@
 
                 {% else %}
                     <div class="confirm-payment">
-                        <p>
-                            Your order status is {{ order.get_status_display }}.
-                        </p>
+                        <p>Your order status is {{ order.get_status_display }}.</p>
                     </div>
                 {% endif %}
+
 
                 <!-- Delivery details -->
                 <div class="confirm-card card">
@@ -209,4 +268,25 @@
 
     </div>
 </section>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("payment-method-form");
+
+    if (!form) return;
+
+    const method = document.getElementById("payment-method");
+    const phoneField = document.getElementById("mpesa-phone-field");
+    const phoneInput = document.getElementById("mpesa-phone-number");
+
+    function updatePaymentMethod() {
+        const isMpesa = method.value === "mpesa";
+
+        phoneField.hidden = !isMpesa;
+        phoneInput.required = isMpesa;
+    }
+
+    method.addEventListener("change", updatePaymentMethod);
+    updatePaymentMethod();
+});
+</script>
 {% endblock %}
