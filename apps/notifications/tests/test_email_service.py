@@ -5,11 +5,10 @@ from django.core import mail
 from django.test import TestCase, override_settings
 
 from apps.delivery.choices import DeliveryMethod
-from apps.orders.models import Order
-
 from apps.notifications.services.order_email_service import (
     send_order_confirmation_email,
 )
+from apps.orders.models import Order
 
 
 @override_settings(
@@ -17,7 +16,6 @@ from apps.notifications.services.order_email_service import (
     DEFAULT_FROM_EMAIL="Neat Designs <hello@neatdesigns.co.ke>",
 )
 class OrderConfirmationEmailTests(TestCase):
-
     def setUp(self):
         self.order = Order.objects.create(
             customer_name="Test Customer",

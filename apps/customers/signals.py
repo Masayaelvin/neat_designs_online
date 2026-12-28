@@ -5,6 +5,8 @@ from django.dispatch import receiver
 from .models import CustomerProfile
 
 """Signal to create a CustomerProfile when a new user is created."""
+
+
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
 def create_customer_profile(sender, instance, created, **kwargs):
     if created:

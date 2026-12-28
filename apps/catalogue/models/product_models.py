@@ -5,7 +5,6 @@ from django.utils.text import slugify
 
 
 class Product(models.Model):
-
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         ACTIVE = "active", "Active"

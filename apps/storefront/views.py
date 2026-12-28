@@ -11,6 +11,7 @@ from apps.catalogue.models import (
     VariantOptionValue,
 )
 
+
 def get_product_queryset():
     """
     Return active products with their images prefetched.
@@ -188,9 +189,13 @@ def category_products(request, category_path):
         pending_ids = list(children)
         category_ids.extend(pending_ids)
 
-    products = get_product_queryset().filter(
-        categories__id__in=category_ids,
-    ).distinct()
+    products = (
+        get_product_queryset()
+        .filter(
+            categories__id__in=category_ids,
+        )
+        .distinct()
+    )
 
     return render_product_listing(
         request=request,
@@ -199,7 +204,6 @@ def category_products(request, category_path):
         description=category.description,
         selected_category=category,
     )
-
 
 
 def custom_404(request, exception):
@@ -212,6 +216,7 @@ def custom_404(request, exception):
         "404.html",
         status=404,
     )
+
 
 def product_detail(request, slug):
     """
@@ -290,20 +295,20 @@ def product_detail(request, slug):
             for item in variant.storefront_option_values
         }
 
-        variant_data.append({
-            "id": str(variant.pk),
-            "sku": variant.sku,
-            "price": str(variant.effective_price),
-            "stock": variant.stock_quantity,
-            "options": option_values,
-        })
+        variant_data.append(
+            {
+                "id": str(variant.pk),
+                "sku": variant.sku,
+                "price": str(variant.effective_price),
+                "stock": variant.stock_quantity,
+                "options": option_values,
+            }
+        )
 
     context = {
         "product": product,
         "images": product.storefront_images,
-        "option_assignments": (
-            product.storefront_option_assignments
-        ),
+        "option_assignments": (product.storefront_option_assignments),
         "variant_data": variant_data,
     }
 

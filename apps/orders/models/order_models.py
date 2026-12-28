@@ -1,22 +1,22 @@
-
 import uuid
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
-from django.conf import settings
+
 from apps.delivery.choices import DeliveryMethod
 from apps.orders.choices import OrderStatus
 
 
 class Order(models.Model):
     """
-        An order containing customer, delivery, pricing, and reservation
-        snapshots.
+    An order containing customer, delivery, pricing, and reservation
+    snapshots.
 
-        Stock is reserved when the order is created but deducted only after
-        successful payment confirmation.
+    Stock is reserved when the order is created but deducted only after
+    successful payment confirmation.
     """
 
     id = models.UUIDField(

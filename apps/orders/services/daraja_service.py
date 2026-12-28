@@ -1,20 +1,19 @@
 import logging
 import uuid
-from decimal import Decimal, InvalidOperation
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from apps.orders.payment_choices import PaymentMethod, PaymentStatus
 from apps.orders.models import Payment
+from apps.orders.payment_choices import PaymentMethod, PaymentStatus
 from apps.orders.providers.daraja_provider import (
     DarajaError,
     query_stk_push,
 )
 from apps.orders.services.payment_service import process_verified_payment
-
 
 logger = logging.getLogger(__name__)
 
@@ -73,15 +72,11 @@ def _claim_daraja_query(payment_id):
 
         now = timezone.now()
 
-        lease_until = _parse_daraja_query_timestamp(
-            control.get("lease_until")
-        )
+        lease_until = _parse_daraja_query_timestamp(control.get("lease_until"))
         if lease_until and lease_until > now:
             return "busy"
 
-        next_allowed_at = _parse_daraja_query_timestamp(
-            control.get("next_allowed_at")
-        )
+        next_allowed_at = _parse_daraja_query_timestamp(control.get("next_allowed_at"))
         if next_allowed_at and next_allowed_at > now:
             return "cooldown"
 
@@ -94,24 +89,22 @@ def _claim_daraja_query(payment_id):
             return "limit_reached"
 
         lease_token = uuid.uuid4().hex
-        control.update({
-            "attempts": attempts + 1,
-            "state": "querying",
-            "lease_token": lease_token,
-            "last_attempt_at": now.isoformat(),
-            "lease_until": (
-                now + timedelta(
-                    seconds=DARAJA_QUERY_LEASE_SECONDS
-                )
-            ).isoformat(),
-            "next_allowed_at": None,
-        })
+        control.update(
+            {
+                "attempts": attempts + 1,
+                "state": "querying",
+                "lease_token": lease_token,
+                "last_attempt_at": now.isoformat(),
+                "lease_until": (
+                    now + timedelta(seconds=DARAJA_QUERY_LEASE_SECONDS)
+                ).isoformat(),
+                "next_allowed_at": None,
+            }
+        )
 
         metadata["daraja_query_control"] = control
         payment.provider_metadata = metadata
-        payment.save(
-            update_fields=["provider_metadata", "updated_at"]
-        )
+        payment.save(update_fields=["provider_metadata", "updated_at"])
 
     return {"status": "claimed", "token": lease_token}
 
@@ -138,30 +131,26 @@ def _defer_daraja_query(payment_id, lease_token, outcome):
 
         now = timezone.now()
 
-        control.update({
-            "state": "waiting",
-            "lease_until": None,
-            "lease_token": None,
-            "next_allowed_at": (
-                now + timedelta(
-                    seconds=DARAJA_QUERY_COOLDOWN_SECONDS
-                )
-            ).isoformat(),
-            "last_outcome": outcome,
-        })
+        control.update(
+            {
+                "state": "waiting",
+                "lease_until": None,
+                "lease_token": None,
+                "next_allowed_at": (
+                    now + timedelta(seconds=DARAJA_QUERY_COOLDOWN_SECONDS)
+                ).isoformat(),
+                "last_outcome": outcome,
+            }
+        )
 
         metadata["daraja_query_control"] = control
         payment.provider_metadata = metadata
-        payment.save(
-            update_fields=["provider_metadata", "updated_at"]
-        )
+        payment.save(update_fields=["provider_metadata", "updated_at"])
 
     return "deferred"
 
 
-def _clear_daraja_query_lease(
-    payment_id, lease_token, outcome="final"
-):
+def _clear_daraja_query_lease(payment_id, lease_token, outcome="final"):
     """
     Clear an active Daraja query lease after a final provider response.
 
@@ -184,19 +173,19 @@ def _clear_daraja_query_lease(
             )
             return "ownership_lost"
 
-        control.update({
-            "state": "final",
-            "lease_until": None,
-            "lease_token": None,
-            "next_allowed_at": None,
-            "last_outcome": outcome,
-        })
+        control.update(
+            {
+                "state": "final",
+                "lease_until": None,
+                "lease_token": None,
+                "next_allowed_at": None,
+                "last_outcome": outcome,
+            }
+        )
 
         metadata["daraja_query_control"] = control
         payment.provider_metadata = metadata
-        payment.save(
-            update_fields=["provider_metadata", "updated_at"]
-        )
+        payment.save(update_fields=["provider_metadata", "updated_at"])
 
     return "finalized"
 
@@ -211,10 +200,12 @@ def _append_audit_event(metadata, section, event):
     if not isinstance(events, list):
         events = []
 
-    events.append({
-        "recorded_at": timezone.now().isoformat(),
-        **event,
-    })
+    events.append(
+        {
+            "recorded_at": timezone.now().isoformat(),
+            **event,
+        }
+    )
 
     metadata[section] = events
     return metadata
@@ -269,9 +260,7 @@ def _update_reconciliation(
     status=None,
 ):
     with transaction.atomic():
-        locked_payment = Payment.objects.select_for_update().get(
-            pk=payment.pk
-        )
+        locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
         metadata = _append_audit_event(
             locked_payment.provider_metadata,
             "reconciliation",
@@ -324,10 +313,7 @@ def process_daraja_callback(payload):
     merchant_request_id = stk_callback.get("MerchantRequestID")
     callback_result_code = stk_callback.get("ResultCode")
 
-    if (
-        not isinstance(checkout_request_id, str)
-        or not checkout_request_id.strip()
-    ):
+    if not isinstance(checkout_request_id, str) or not checkout_request_id.strip():
         return "invalid"
 
     try:
@@ -361,9 +347,7 @@ def process_daraja_callback(payload):
 
     # Preserve the callback for auditing before making the provider query.
     with transaction.atomic():
-        locked_payment = Payment.objects.select_for_update().get(
-            pk=payment.pk
-        )
+        locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
 
         if locked_payment.status == PaymentStatus.SUCCESSFUL:
             return "duplicate"
@@ -391,8 +375,8 @@ def process_daraja_callback(payload):
 
         # Keep the latest callback fields for existing application logic.
         stored_metadata["callback_result_code"] = callback_result_code
-        stored_metadata["callback_result_description"] = (
-            stk_callback.get("ResultDesc", "")
+        stored_metadata["callback_result_description"] = stk_callback.get(
+            "ResultDesc", ""
         )
         stored_metadata["callback_metadata"] = callback_metadata
         stored_metadata = _append_audit_event(
@@ -411,17 +395,13 @@ def process_daraja_callback(payload):
         )
 
         locked_payment.provider_metadata = stored_metadata
-        locked_payment.save(
-            update_fields=["provider_metadata", "updated_at"]
-        )
+        locked_payment.save(update_fields=["provider_metadata", "updated_at"])
 
     payment.refresh_from_db()
     metadata = payment.provider_metadata or {}
     expected_merchant_id = metadata.get("merchant_request_id")
 
-    if expected_merchant_id and (
-        merchant_request_id != expected_merchant_id
-    ):
+    if expected_merchant_id and (merchant_request_id != expected_merchant_id):
         logger.warning(
             "Daraja callback merchant ID mismatch for payment %s.",
             payment.pk,
@@ -467,9 +447,7 @@ def process_daraja_callback(payload):
             "Could not reconcile Daraja payment %s.",
             payment.pk,
         )
-        defer_result = _defer_daraja_query(
-            payment.pk, lease_token, "query_error"
-        )
+        defer_result = _defer_daraja_query(payment.pk, lease_token, "query_error")
         if defer_result == "ownership_lost":
             return "pending"
         _update_reconciliation(
@@ -482,9 +460,7 @@ def process_daraja_callback(payload):
         return "pending"
 
     if not isinstance(query_result, dict):
-        defer_result = _defer_daraja_query(
-            payment.pk, lease_token, "invalid_response"
-        )
+        defer_result = _defer_daraja_query(payment.pk, lease_token, "invalid_response")
         if defer_result == "ownership_lost":
             return "pending"
         _update_reconciliation(
@@ -497,34 +473,24 @@ def process_daraja_callback(payload):
         return "pending"
 
     if query_result.get("result_code") is None:
-        defer_result = _defer_daraja_query(
-            payment.pk, lease_token, "non_final"
-        )
+        defer_result = _defer_daraja_query(payment.pk, lease_token, "non_final")
         if defer_result == "ownership_lost":
             return "pending"
     else:
-        finalize_result = _clear_daraja_query_lease(
-            payment.pk, lease_token, "final"
-        )
+        finalize_result = _clear_daraja_query_lease(payment.pk, lease_token, "final")
         if finalize_result == "ownership_lost":
             return "pending"
 
     with transaction.atomic():
-        locked_payment = Payment.objects.select_for_update().get(
-            pk=payment.pk
-        )
+        locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
         locked_payment.provider_metadata = _append_audit_event(
             locked_payment.provider_metadata,
             "queries",
             {
                 "checkout_request_id": checkout_request_id,
-                "merchant_request_id": query_result.get(
-                    "merchant_request_id"
-                ),
+                "merchant_request_id": query_result.get("merchant_request_id"),
                 "result_code": query_result.get("result_code"),
-                "result_description": query_result.get(
-                    "result_description", ""
-                ),
+                "result_description": query_result.get("result_description", ""),
                 "raw_response": query_result.get("raw_response", {}),
             },
         )
@@ -536,19 +502,13 @@ def process_daraja_callback(payload):
                 "outcome": "completed",
                 "reason": "Daraja STK Query completed.",
                 "evidence": {
-                    "checkout_request_id": query_result.get(
-                        "checkout_request_id"
-                    ),
-                    "merchant_request_id": query_result.get(
-                        "merchant_request_id"
-                    ),
+                    "checkout_request_id": query_result.get("checkout_request_id"),
+                    "merchant_request_id": query_result.get("merchant_request_id"),
                     "result_code": query_result.get("result_code"),
                 },
             },
         )
-        locked_payment.save(
-            update_fields=["provider_metadata", "updated_at"]
-        )
+        locked_payment.save(update_fields=["provider_metadata", "updated_at"])
         payment = locked_payment
 
     if query_result.get("result_code") is None:
@@ -574,9 +534,7 @@ def process_daraja_callback(payload):
             outcome="manual_review",
             reason="Daraja query returned a mismatched checkout request ID.",
             evidence={
-                "query_checkout_request_id": query_result.get(
-                    "checkout_request_id"
-                ),
+                "query_checkout_request_id": query_result.get("checkout_request_id"),
                 "expected_checkout_request_id": checkout_request_id,
             },
             reconciliation_status="manual_review",
@@ -586,9 +544,7 @@ def process_daraja_callback(payload):
 
     query_merchant_id = query_result.get("merchant_request_id")
 
-    if expected_merchant_id and (
-        query_merchant_id != expected_merchant_id
-    ):
+    if expected_merchant_id and (query_merchant_id != expected_merchant_id):
         logger.error(
             "Daraja query returned a mismatched merchant ID for payment %s.",
             payment.pk,
@@ -652,15 +608,9 @@ def process_daraja_callback(payload):
             or "M-Pesa payment was not completed."
         )
         with transaction.atomic():
-            locked_payment = Payment.objects.select_for_update().get(
-                pk=payment.pk
-            )
-            provider_metadata = dict(
-                locked_payment.provider_metadata or {}
-            )
-            provider_metadata["query_result"] = query_result.get(
-                "raw_response", {}
-            )
+            locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
+            provider_metadata = dict(locked_payment.provider_metadata or {})
+            provider_metadata["query_result"] = query_result.get("raw_response", {})
             provider_metadata = _append_audit_event(
                 provider_metadata,
                 "reconciliation",
@@ -720,8 +670,7 @@ def process_daraja_callback(payload):
     try:
         received_amount = Decimal(str(callback_amount))
         amount_matches = (
-            received_amount.is_finite()
-            and received_amount == payment.amount
+            received_amount.is_finite() and received_amount == payment.amount
         )
     except (InvalidOperation, TypeError, ValueError):
         amount_matches = False
@@ -777,15 +726,9 @@ def process_daraja_callback(payload):
     )
 
     with transaction.atomic():
-        locked_payment = Payment.objects.select_for_update().get(
-            pk=payment.pk
-        )
-        provider_metadata = dict(
-            locked_payment.provider_metadata or {}
-        )
-        provider_metadata["query_result"] = query_result.get(
-            "raw_response", {}
-        )
+        locked_payment = Payment.objects.select_for_update().get(pk=payment.pk)
+        provider_metadata = dict(locked_payment.provider_metadata or {})
+        provider_metadata["query_result"] = query_result.get("raw_response", {})
         provider_metadata["mpesa_receipt_number"] = receipt_number
         provider_metadata["callback_amount"] = str(callback_amount)
         provider_metadata["callback_phone_number"] = str(callback_phone)

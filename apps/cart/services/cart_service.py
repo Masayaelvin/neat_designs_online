@@ -1,13 +1,11 @@
-
 import os
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.catalogue.models import Product, ProductVariant
 from apps.cart.models import Cart, CartItem
-
+from apps.catalogue.models import Product, ProductVariant
 
 SESSION_CART_KEY = os.getenv("SESSION_CART_KEY", "cart")
 
@@ -19,17 +17,13 @@ def _get_available_variant(variant_id):
     Inactive variants and products are not available for purchase.
     """
     try:
-        return ProductVariant.objects.select_related(
-            "product"
-        ).get(
+        return ProductVariant.objects.select_related("product").get(
             pk=variant_id,
             is_active=True,
             product__status=Product.Status.ACTIVE,
         )
     except ProductVariant.DoesNotExist:
-        raise ValidationError(
-            "This product option is no longer available."
-        )
+        raise ValidationError("This product option is no longer available.")
 
 
 def _validate_quantity(quantity):
@@ -119,28 +113,33 @@ def add_item(request, variant_id, quantity=1):
 @transaction.atomic
 def _add_database_item(user, variant_id, quantity):
     """Add a variant to a user's persistent cart."""
-    variant = ProductVariant.objects.select_for_update().select_related(
-        "product"
-    ).filter(
-        pk=variant_id,
-        is_active=True,
-        product__status=Product.Status.ACTIVE,
-    ).first()
+    variant = (
+        ProductVariant.objects.select_for_update()
+        .select_related("product")
+        .filter(
+            pk=variant_id,
+            is_active=True,
+            product__status=Product.Status.ACTIVE,
+        )
+        .first()
+    )
 
     if variant is None:
-        raise ValidationError(
-            "This product option is no longer available."
-        )
+        raise ValidationError("This product option is no longer available.")
 
     cart, _ = Cart.objects.get_or_create(user=user)
 
     # Lock the cart to serialize changes to its items.
     cart = Cart.objects.select_for_update().get(pk=cart.pk)
 
-    item = CartItem.objects.select_for_update().filter(
-        cart=cart,
-        variant=variant,
-    ).first()
+    item = (
+        CartItem.objects.select_for_update()
+        .filter(
+            cart=cart,
+            variant=variant,
+        )
+        .first()
+    )
 
     new_quantity = quantity
 
@@ -155,11 +154,13 @@ def _add_database_item(user, variant_id, quantity):
     if item:
         item.quantity = new_quantity
         item.unit_price = variant.effective_price
-        item.save(update_fields=[
-            "quantity",
-            "unit_price",
-            "updated_at",
-        ])
+        item.save(
+            update_fields=[
+                "quantity",
+                "unit_price",
+                "updated_at",
+            ]
+        )
     else:
         CartItem.objects.create(
             cart=cart,
@@ -213,27 +214,28 @@ def update_item(request, item_id, quantity):
 def _update_database_item(user, item_id, quantity):
     """Update a persistent cart item after checking current stock."""
     try:
-        item = CartItem.objects.select_for_update().select_related(
-            "variant",
-            "variant__product",
-        ).get(
-            pk=item_id,
-            cart__user=user,
+        item = (
+            CartItem.objects.select_for_update()
+            .select_related(
+                "variant",
+                "variant__product",
+            )
+            .get(
+                pk=item_id,
+                cart__user=user,
+            )
         )
     except CartItem.DoesNotExist:
         raise ValidationError("This item is not in your cart.")
 
-    variant = ProductVariant.objects.select_for_update().select_related(
-        "product"
-    ).get(pk=item.variant_id)
+    variant = (
+        ProductVariant.objects.select_for_update()
+        .select_related("product")
+        .get(pk=item.variant_id)
+    )
 
-    if (
-        not variant.is_active
-        or variant.product.status != Product.Status.ACTIVE
-    ):
-        raise ValidationError(
-            "This product option is no longer available."
-        )
+    if not variant.is_active or variant.product.status != Product.Status.ACTIVE:
+        raise ValidationError("This product option is no longer available.")
 
     if quantity > variant.stock_quantity:
         raise ValidationError(
@@ -242,11 +244,13 @@ def _update_database_item(user, item_id, quantity):
 
     item.quantity = quantity
     item.unit_price = variant.effective_price
-    item.save(update_fields=[
-        "quantity",
-        "unit_price",
-        "updated_at",
-    ])
+    item.save(
+        update_fields=[
+            "quantity",
+            "unit_price",
+            "updated_at",
+        ]
+    )
 
     return item
 
@@ -297,13 +301,16 @@ def merge_guest_cart(user, session):
     merge_messages = []
 
     for variant_id, guest_quantity in guest_cart.items():
-        variant = ProductVariant.objects.select_for_update().select_related(
-            "product"
-        ).filter(
-            pk=variant_id,
-            is_active=True,
-            product__status=Product.Status.ACTIVE,
-        ).first()
+        variant = (
+            ProductVariant.objects.select_for_update()
+            .select_related("product")
+            .filter(
+                pk=variant_id,
+                is_active=True,
+                product__status=Product.Status.ACTIVE,
+            )
+            .first()
+        )
 
         if variant is None or variant.stock_quantity < 1:
             merge_messages.append(
@@ -311,10 +318,14 @@ def merge_guest_cart(user, session):
             )
             continue
 
-        item = CartItem.objects.select_for_update().filter(
-            cart=cart,
-            variant=variant,
-        ).first()
+        item = (
+            CartItem.objects.select_for_update()
+            .filter(
+                cart=cart,
+                variant=variant,
+            )
+            .first()
+        )
 
         existing_quantity = item.quantity if item else 0
         requested_quantity = existing_quantity + guest_quantity
@@ -351,9 +362,7 @@ def merge_guest_cart(user, session):
     cart.save(update_fields=["updated_at"])
 
     # Clear the guest cart only after the database transaction commits.
-    transaction.on_commit(
-        lambda: _clear_guest_cart(session)
-    )
+    transaction.on_commit(lambda: _clear_guest_cart(session))
 
     return merge_messages
 

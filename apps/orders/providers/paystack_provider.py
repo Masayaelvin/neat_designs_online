@@ -1,10 +1,10 @@
+import hashlib
+import hmac
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote
 
 import requests
 from django.conf import settings
-import hashlib
-import hmac
 
 
 class PaystackError(Exception):
@@ -18,8 +18,7 @@ def _to_smallest_currency_unit(amount):
         if (
             not amount.is_finite()
             or amount <= 0
-            or smallest_unit_amount
-            != smallest_unit_amount.to_integral_value()
+            or smallest_unit_amount != smallest_unit_amount.to_integral_value()
         ):
             raise PaystackError("Invalid payment amount.")
     except (InvalidOperation, TypeError, ValueError) as exc:
@@ -108,9 +107,7 @@ def initialize_transaction(
             "Could not initialize the transaction with Paystack.",
         )
     except requests.RequestException as exc:
-        raise PaystackError(
-            "Could not connect to Paystack. Please try again."
-        ) from exc
+        raise PaystackError("Could not connect to Paystack. Please try again.") from exc
 
     required_fields = ("authorization_url", "access_code", "reference")
     if not all(data.get(field) for field in required_fields):
@@ -137,6 +134,4 @@ def verify_transaction(*, reference):
             "Could not verify the transaction with Paystack.",
         )
     except requests.RequestException as exc:
-        raise PaystackError(
-            "Could not verify the transaction with Paystack."
-        ) from exc
+        raise PaystackError("Could not verify the transaction with Paystack.") from exc

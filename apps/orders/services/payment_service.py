@@ -1,30 +1,27 @@
-import uuid
 import logging
+import uuid
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.urls import reverse
 from django.utils import timezone
-from django.conf import settings
 
 from apps.catalogue.models import ProductVariant
-from apps.orders.models import OrderItem
-
-from django.urls import reverse
-from apps.orders.providers.daraja_provider import (
-    DarajaError,
-    initiate_stk_push,
-    normalize_phone_number,
+from apps.notifications.services.notification_service import (
+    notify_order_expired,
 )
-
 from apps.orders.choices import OrderStatus
-from apps.orders.models import Order, Payment
+from apps.orders.models import Order, OrderItem, Payment
 from apps.orders.payment_choices import (
     PaymentMethod,
     PaymentStatus,
 )
-from apps.notifications.services.notification_service import (
-    notify_order_expired,
+from apps.orders.providers.daraja_provider import (
+    DarajaError,
+    initiate_stk_push,
+    normalize_phone_number,
 )
 
 logger = logging.getLogger(__name__)
@@ -44,9 +41,7 @@ def initiate_payment(*, order_id, user, method):
     Extend the stock reservation to ten minutes from payment initiation.
     This function does not contact a payment provider or confirm payment.
     """
-    valid_methods = {
-        choice[0] for choice in PaymentMethod.choices
-    }
+    valid_methods = {choice[0] for choice in PaymentMethod.choices}
 
     if method not in valid_methods:
         raise ValidationError("Please select a valid payment method.")
@@ -61,21 +56,14 @@ def initiate_payment(*, order_id, user, method):
                 customer=user,
             )
         except Order.DoesNotExist as exc:
-            raise ValidationError(
-                "The requested order could not be found."
-            ) from exc
+            raise ValidationError("The requested order could not be found.") from exc
 
         if order.status != OrderStatus.PENDING_PAYMENT:
-            raise ValidationError(
-                "This order is not awaiting payment."
-            )
+            raise ValidationError("This order is not awaiting payment.")
 
         now = timezone.now()
 
-        if (
-            order.reservation_expires_at is None
-            or order.reservation_expires_at <= now
-        ):
+        if order.reservation_expires_at is None or order.reservation_expires_at <= now:
             order.status = OrderStatus.EXPIRED
             order.save(update_fields=["status", "updated_at"])
             transaction.on_commit(lambda: notify_order_expired(order))
@@ -89,13 +77,10 @@ def initiate_payment(*, order_id, user, method):
 
             if existing_payment:
                 raise ValidationError(
-                    "There is already an active payment attempt "
-                    "for this order."
+                    "There is already an active payment attempt for this order."
                 )
 
-            payment_expires_at = (
-                now + timedelta(minutes=PAYMENT_WINDOW_MINUTES)
-            )
+            payment_expires_at = now + timedelta(minutes=PAYMENT_WINDOW_MINUTES)
 
             order.reservation_expires_at = payment_expires_at
             order.save(
@@ -113,14 +98,13 @@ def initiate_payment(*, order_id, user, method):
                 currency=order.currency,
                 expires_at=payment_expires_at,
                 # prefix ND for Neat Designs to avoid collisions with other providers
-                provider_reference=f"ND-{uuid.uuid4().hex}"
+                provider_reference=f"ND-{uuid.uuid4().hex}",
             )
 
     # Raise outside the transaction so the EXPIRED status is committed.
     if reservation_expired:
         raise ValidationError(
-            "This order's reservation has expired. "
-            "Please place a new order."
+            "This order's reservation has expired. Please place a new order."
         )
 
     return payment
@@ -138,11 +122,8 @@ def start_mpesa_payment(*, order_id, user, phone_number, request):
     # a payment attempt.
     normalized_phone = normalize_phone_number(phone_number)
 
-    callback_url = (
-        settings.DARAJA_CALLBACK_URL.strip()
-        or request.build_absolute_uri(
-            reverse("orders:daraja_callback")
-        )
+    callback_url = settings.DARAJA_CALLBACK_URL.strip() or request.build_absolute_uri(
+        reverse("orders:daraja_callback")
     )
 
     if not callback_url.startswith("https://"):
@@ -261,6 +242,7 @@ def start_mpesa_payment(*, order_id, user, phone_number, request):
         "pending_confirmation": False,
     }
 
+
 def process_verified_payment(*, payment, provider_transaction_id):
     """
     Complete a provider-verified payment and safely update the order.
@@ -269,20 +251,14 @@ def process_verified_payment(*, payment, provider_transaction_id):
     Duplicate processing cannot deduct stock twice.
     """
     with transaction.atomic():
-        order = Order.objects.select_for_update().get(
-            pk=payment.order_id
-        )
-        payment = Payment.objects.select_for_update().get(
-            pk=payment.pk
-        )
+        order = Order.objects.select_for_update().get(pk=payment.order_id)
+        payment = Payment.objects.select_for_update().get(pk=payment.pk)
 
         if payment.status == PaymentStatus.SUCCESSFUL:
             return payment
 
         payment.status = PaymentStatus.SUCCESSFUL
-        payment.provider_transaction_id = str(
-            provider_transaction_id or ""
-        )
+        payment.provider_transaction_id = str(provider_transaction_id or "")
         payment.failure_reason = ""
         payment.save(
             update_fields=[
@@ -310,26 +286,23 @@ def process_verified_payment(*, payment, provider_transaction_id):
             order.save(update_fields=["status", "updated_at"])
             return payment
 
-        order_items = list(
-            OrderItem.objects.filter(order=order).order_by("pk")
+        order_items = list(OrderItem.objects.filter(order=order).order_by("pk"))
+        variant_ids = sorted(
+            {item.variant_id for item in order_items if item.variant_id is not None}
         )
-        variant_ids = sorted({
-            item.variant_id
-            for item in order_items
-            if item.variant_id is not None
-        })
         variants = list(
             ProductVariant.objects.select_for_update()
             .filter(pk__in=variant_ids)
             .order_by("pk")
         )
-        variants_by_id = {
-            variant.pk: variant for variant in variants
-        }
+        variants_by_id = {variant.pk: variant for variant in variants}
 
         stock_is_available = bool(order_items)
 
         for item in order_items:
+            if item.variant_id is None:
+                stock_is_available = False
+                break
             variant = variants_by_id.get(item.variant_id)
 
             if variant is None or variant.stock_quantity < item.quantity:
@@ -342,11 +315,11 @@ def process_verified_payment(*, payment, provider_transaction_id):
             return payment
 
         for item in order_items:
+            if item.variant_id is None:
+                continue
             variant = variants_by_id[item.variant_id]
             variant.stock_quantity -= item.quantity
-            variant.save(
-                update_fields=["stock_quantity", "updated_at"]
-            )
+            variant.save(update_fields=["stock_quantity", "updated_at"])
 
         order.status = OrderStatus.PAID
         order.reservation_expires_at = None
@@ -359,5 +332,3 @@ def process_verified_payment(*, payment, provider_transaction_id):
         )
 
     return payment
-
-

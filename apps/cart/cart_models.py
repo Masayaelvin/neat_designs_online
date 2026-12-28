@@ -1,4 +1,3 @@
-
 import uuid
 
 from django.conf import settings
@@ -96,10 +95,7 @@ class CartItem(models.Model):
         ]
 
     def __str__(self):
-        return (
-            f"{self.variant.product.name} "
-            f"({self.variant.sku}) x {self.quantity}"
-        )
+        return f"{self.variant.product.name} ({self.variant.sku}) x {self.quantity}"
 
     @property
     def total_price(self):

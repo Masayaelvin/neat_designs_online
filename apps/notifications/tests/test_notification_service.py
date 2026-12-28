@@ -9,10 +9,8 @@ from apps.notifications.services.notification_service import (
 
 
 class OrderNotificationServiceTests(SimpleTestCase):
-
     @patch(
-        "apps.notifications.services.notification_service."
-        "send_order_confirmation_email"
+        "apps.notifications.services.notification_service.send_order_confirmation_email"
     )
     def test_returns_true_when_email_succeeds(self, mock_send):
         order = SimpleNamespace(order_number="ND-20261212-12345678")
@@ -23,8 +21,7 @@ class OrderNotificationServiceTests(SimpleTestCase):
         mock_send.assert_called_once_with(order)
 
     @patch(
-        "apps.notifications.services.notification_service."
-        "send_order_confirmation_email"
+        "apps.notifications.services.notification_service.send_order_confirmation_email"
     )
     def test_returns_false_when_email_fails(self, mock_send):
         order = SimpleNamespace(order_number="ND-20261212-12345678")
@@ -36,8 +33,7 @@ class OrderNotificationServiceTests(SimpleTestCase):
         mock_send.assert_called_once_with(order)
 
     @patch(
-        "apps.notifications.services.notification_service."
-        "send_order_confirmation_email"
+        "apps.notifications.services.notification_service.send_order_confirmation_email"
     )
     def test_does_not_propagate_email_failure(self, mock_send):
         order = SimpleNamespace(order_number="ND-20261212-12345678")

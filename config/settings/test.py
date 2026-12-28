@@ -3,18 +3,17 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env.test", override=False)
 
-from .development import *
+from .development import *  # noqa: E402
 
 # Tests use a separate local MySQL account and database. Production database
 # name, host, and credentials from .env are deliberately not inherited.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
-        "NAME": os.getenv("TEST_DB_NAME" ),
+        "NAME": os.getenv("TEST_DB_NAME"),
         "USER": os.getenv("TEST_DB_USER"),
         "PASSWORD": os.getenv("TEST_DB_PASSWORD"),
         "HOST": os.getenv("TEST_DB_HOST", "127.0.0.1"),

@@ -1,4 +1,3 @@
-
 import base64
 import logging
 import re
@@ -7,9 +6,7 @@ from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 import requests
-
 from django.conf import settings
-
 
 logger = logging.getLogger(__name__)
 
@@ -42,9 +39,7 @@ def normalize_phone_number(phone_number):
         phone = "254" + phone
 
     if not re.fullmatch(r"254[17]\d{8}", phone):
-        raise DarajaError(
-            "Please enter a valid Kenyan mobile phone number."
-        )
+        raise DarajaError("Please enter a valid Kenyan mobile phone number.")
 
     return phone
 
@@ -58,9 +53,7 @@ def generate_stk_password(*, shortcode, passkey, timestamp):
     """Generate the base64 password required by the STK Push API."""
     raw_password = f"{shortcode}{passkey}{timestamp}"
 
-    return base64.b64encode(
-        raw_password.encode("utf-8")
-    ).decode("utf-8")
+    return base64.b64encode(raw_password.encode("utf-8")).decode("utf-8")
 
 
 def _get_base_url():
@@ -73,14 +66,9 @@ def get_access_token():
     consumer_secret = settings.DARAJA_CONSUMER_SECRET
 
     if not consumer_key or not consumer_secret:
-        raise DarajaError(
-            "Daraja API credentials are not configured."
-        )
+        raise DarajaError("Daraja API credentials are not configured.")
 
-    url = (
-        f"{_get_base_url()}"
-        "/oauth/v1/generate?grant_type=client_credentials"
-    )
+    url = f"{_get_base_url()}/oauth/v1/generate?grant_type=client_credentials"
 
     try:
         response = requests.get(
@@ -93,9 +81,7 @@ def get_access_token():
 
     except requests.RequestException as exc:
         logger.exception("Daraja OAuth request failed.")
-        raise DarajaError(
-            "Could not connect to M-Pesa. Please try again."
-        ) from exc
+        raise DarajaError("Could not connect to M-Pesa. Please try again.") from exc
 
     except ValueError as exc:
         raise DarajaError(
@@ -103,16 +89,12 @@ def get_access_token():
         ) from exc
 
     if not isinstance(data, dict):
-        raise DarajaError(
-            "Daraja returned an invalid authentication response."
-        )
+        raise DarajaError("Daraja returned an invalid authentication response.")
 
     access_token = data.get("access_token")
 
     if not access_token:
-        raise DarajaError(
-            "Could not obtain a Daraja access token."
-        )
+        raise DarajaError("Could not obtain a Daraja access token.")
 
     return access_token
 
@@ -125,14 +107,10 @@ def _validate_amount(amount):
         raise DarajaError("Invalid M-Pesa payment amount.") from exc
 
     if not value.is_finite() or value <= 0:
-        raise DarajaError(
-            "M-Pesa payment amount must be greater than zero."
-        )
+        raise DarajaError("M-Pesa payment amount must be greater than zero.")
 
     if value != value.to_integral_value():
-        raise DarajaError(
-            "M-Pesa payments must be in whole Kenyan shillings."
-        )
+        raise DarajaError("M-Pesa payments must be in whole Kenyan shillings.")
 
     return int(value)
 
@@ -161,13 +139,8 @@ def initiate_stk_push(
             "Daraja business configuration is incomplete, check settings."
         )
 
-    if (
-        transaction_type == "CustomerBuyGoodsOnline"
-        and not till_number
-    ):
-        raise DarajaError(
-            "Daraja Till configuration is incomplete, check settings."
-        )
+    if transaction_type == "CustomerBuyGoodsOnline" and not till_number:
+        raise DarajaError("Daraja Till configuration is incomplete, check settings.")
 
     amount = _validate_amount(amount)
     phone = normalize_phone_number(phone_number)
@@ -227,8 +200,7 @@ def initiate_stk_push(
                     "M-Pesa rejected the payment request. "
                     "Please check the payment details."
                     if rejected
-                    else
-                    "We could not confirm whether M-Pesa received the request. "
+                    else "We could not confirm whether M-Pesa received the request. "
                     "Please wait while we check its status."
                 ),
                 request_may_have_been_sent=not rejected,
@@ -255,9 +227,8 @@ def initiate_stk_push(
         )
 
     if str(data.get("ResponseCode")) != "0":
-        provider_description = (
-            data.get("ResponseDescription")
-            or data.get("errorMessage")
+        provider_description = data.get("ResponseDescription") or data.get(
+            "errorMessage"
         )
         description = provider_description or "M-Pesa payment request was rejected."
         logger.warning("Daraja rejected STK Push: %s", description)
@@ -296,14 +267,9 @@ def query_stk_push(*, checkout_request_id):
     passkey = settings.DARAJA_PASSKEY
 
     if not shortcode or not passkey:
-        raise DarajaError(
-            "Daraja business configuration is incomplete."
-        )
+        raise DarajaError("Daraja business configuration is incomplete.")
 
-    if (
-        not isinstance(checkout_request_id, str)
-        or not checkout_request_id.strip()
-    ):
+    if not isinstance(checkout_request_id, str) or not checkout_request_id.strip():
         raise DarajaError("A valid checkout request ID is required.")
 
     timestamp = _get_timestamp()
@@ -316,10 +282,7 @@ def query_stk_push(*, checkout_request_id):
 
     access_token = get_access_token()
 
-    url = (
-        f"{_get_base_url()}"
-        "/mpesa/stkpushquery/v1/query"
-    )
+    url = f"{_get_base_url()}/mpesa/stkpushquery/v1/query"
 
     payload = {
         "BusinessShortCode": shortcode,
@@ -343,19 +306,13 @@ def query_stk_push(*, checkout_request_id):
 
     except requests.RequestException as exc:
         logger.exception("Daraja STK Query request failed.")
-        raise DarajaError(
-            "Could not retrieve the M-Pesa payment status."
-        ) from exc
+        raise DarajaError("Could not retrieve the M-Pesa payment status.") from exc
 
     except ValueError as exc:
-        raise DarajaError(
-            "Daraja returned an invalid STK Query response."
-        ) from exc
+        raise DarajaError("Daraja returned an invalid STK Query response.") from exc
 
     if not isinstance(data, dict):
-        raise DarajaError(
-            "Daraja returned an invalid STK Query response."
-        )
+        raise DarajaError("Daraja returned an invalid STK Query response.")
 
     if str(data.get("ResponseCode")) != "0":
         description = (

@@ -8,18 +8,16 @@ import json
 from decimal import Decimal
 
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.forms import AuthenticationForm
-from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import Sum
-from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.timesince import timesince
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.timesince import timesince
 from django.views.decorators.http import require_POST
 
 from apps.catalogue.models import (
@@ -50,14 +48,12 @@ from apps.orders.services.fulfilment_service import transition_order_status
 
 from . import queries
 from .forms import (
-    NewOptionForm,
-    NewOptionValueForm,
-    OptionValueChoiceForm,
     CourierDestinationForm,
     CourierForm,
+    NewOptionForm,
+    NewOptionValueForm,
     ProductDetailsForm,
     StaffAccountForm,
-    VariantRowForm,
 )
 from .permissions import (
     dashboard_permission_required,
@@ -65,13 +61,10 @@ from .permissions import (
     superuser_required,
 )
 from .services import (
-    ATTENTION_STATUSES,
-    CHART_COLORS,
     avatar_tone,
     category_tree,
     initials,
     kpi_summary,
-    money,
     money_short,
     order_badge,
     payment_label,
@@ -79,7 +72,6 @@ from .services import (
     product_stock_state,
     revenue_series,
     sales_by_category,
-    status_breakdown,
 )
 
 # ---------------------------------------------------------------------------
@@ -278,8 +270,16 @@ def overview(request):
     feed = queries.activity_feed(6)
 
     feed_icons = {
-        "order": ("#f1ede8", "#171614", '<path d="M6 2h12l2 5H4l2-5z"/><path d="M5 7v13h14V7"/>'),
-        "pay": ("#e8f2ec", "#347653", '<path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/>'),
+        "order": (
+            "#f1ede8",
+            "#171614",
+            '<path d="M6 2h12l2 5H4l2-5z"/><path d="M5 7v13h14V7"/>',
+        ),
+        "pay": (
+            "#e8f2ec",
+            "#347653",
+            '<path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/>',
+        ),
     }
 
     feed_rows = []
@@ -394,9 +394,7 @@ def orders(request):
             {
                 "key": key,
                 "label": label,
-                "cards": [
-                    {"order": card, "units": card.units or 0} for card in cards
-                ],
+                "cards": [{"order": card, "units": card.units or 0} for card in cards],
             }
         )
 
@@ -563,9 +561,7 @@ def product_detail(request, product_id):
     for variant in variants:
         values = [
             av.option_value
-            for av in variant.option_values.select_related(
-                "option_value__option"
-            ).all()
+            for av in variant.option_values.select_related("option_value__option").all()
         ]
         variant_rows.append(
             {
@@ -629,9 +625,7 @@ def product_delete(request, product_id):
 @dashboard_permission_required("catalogue.change_product")
 @require_POST
 def product_image_primary(request, product_id, image_id):
-    image = get_object_or_404(
-        ProductImage, pk=image_id, product_id=product_id
-    )
+    image = get_object_or_404(ProductImage, pk=image_id, product_id=product_id)
     try:
         set_primary_product_image(product_image=image)
     except ValidationError as exc:
@@ -644,9 +638,7 @@ def product_image_primary(request, product_id, image_id):
 @dashboard_permission_required("catalogue.change_product")
 @require_POST
 def product_image_delete(request, product_id, image_id):
-    image = get_object_or_404(
-        ProductImage, pk=image_id, product_id=product_id
-    )
+    image = get_object_or_404(ProductImage, pk=image_id, product_id=product_id)
     try:
         delete_product_image(product_image=image)
     except ValidationError as exc:
@@ -671,9 +663,7 @@ def customers(request):
         rows = [r for r in rows if r["segment"] == segment]
     if query:
         rows = [
-            r
-            for r in rows
-            if query in r["name"].lower() or query in r["email"].lower()
+            r for r in rows if query in r["name"].lower() or query in r["email"].lower()
         ]
 
     for row in rows:
@@ -732,13 +722,21 @@ def analytics(request):
     regions = queries.region_breakdown(5)
 
     counts = queries.order_counts()
-    paid = counts.get("paid", 0) + counts.get("processing", 0) + counts.get(
-        "dispatched", 0
-    ) + counts.get("delivered", 0)
+    paid = (
+        counts.get("paid", 0)
+        + counts.get("processing", 0)
+        + counts.get("dispatched", 0)
+        + counts.get("delivered", 0)
+    )
     funnel_steps = [
         ("Orders placed", counts["all"]),
         ("Payment received", paid),
-        ("In fulfilment", counts.get("processing", 0) + counts.get("dispatched", 0) + counts.get("delivered", 0)),
+        (
+            "In fulfilment",
+            counts.get("processing", 0)
+            + counts.get("dispatched", 0)
+            + counts.get("delivered", 0),
+        ),
         ("Delivered", counts.get("delivered", 0)),
     ]
     peak_funnel = funnel_steps[0][1] or 1
@@ -868,9 +866,7 @@ def _wizard_state(step, product):
             {
                 "key": key,
                 "label": label,
-                "state": "done"
-                if i < index
-                else ("current" if i == index else "todo"),
+                "state": "done" if i < index else ("current" if i == index else "todo"),
                 "url": (
                     reverse(url_name)
                     if url_name == "dashboard:product_create"
@@ -1041,8 +1037,6 @@ def delivery_destination_toggle(request, destination_id):
 
 
 def _categories_step(request, product):
-    selected = list(product.categories.values_list("pk", flat=True))
-
     if request.method == "POST":
         chosen = request.POST.getlist("categories")
         categories = list(Category.objects.filter(pk__in=chosen))
@@ -1053,9 +1047,7 @@ def _categories_step(request, product):
         else:
             messages.success(
                 request,
-                "Categories saved."
-                if categories
-                else "Category selection cleared.",
+                "Categories saved." if categories else "Category selection cleared.",
             )
             return redirect(_step_url(product, "images"))
 
@@ -1209,7 +1201,9 @@ def _options_step(request, product):
     combos = _combinations(list(assignments.values()))
     existing = {}
     variant_images = {}
-    for variant in product.variants.prefetch_related("option_values").prefetch_related("images"):
+    for variant in product.variants.prefetch_related("option_values").prefetch_related(
+        "images"
+    ):
         key = combo_key([ov.option_value_id for ov in variant.option_values.all()])
         existing[key] = variant
         variant_images[variant.pk] = list(variant.images.all())
@@ -1222,9 +1216,11 @@ def _options_step(request, product):
         combo["price"] = variant.price_override if variant else None
         combo["images"] = variant_images.get(variant.pk, []) if variant else []
 
-    unused_options = ProductOption.objects.exclude(
-        pk__in=list(assignments.keys())
-    ).prefetch_related("values").order_by("name")
+    unused_options = (
+        ProductOption.objects.exclude(pk__in=list(assignments.keys()))
+        .prefetch_related("values")
+        .order_by("name")
+    )
 
     all_options = ProductOption.objects.order_by("name").prefetch_related("values")
     value_map = {
@@ -1319,8 +1315,7 @@ def _combinations(assignments):
                 "label": " / ".join(labels),
                 "suggested_sku": f"{prefix}-"
                 + "-".join(
-                    part.split(": ")[-1][:3].upper().replace(" ", "")
-                    for part in labels
+                    part.split(": ")[-1][:3].upper().replace(" ", "") for part in labels
                 ),
             }
         )
@@ -1348,8 +1343,9 @@ def _create_option(request, product):
         ]
     )
     messages.success(
-        request, f"Option \u201c{option.name}\u201d created with "
-        f"{len(form.cleaned_data['values'])} values."
+        request,
+        f"Option \u201c{option.name}\u201d created with "
+        f"{len(form.cleaned_data['values'])} values.",
     )
     return redirect(_step_url(product, "options"))
 
@@ -1371,8 +1367,7 @@ def _create_option_value(request, product):
     values = form.cleaned_data["values"]
 
     existing = {
-        value.lower()
-        for value in option.values.values_list("value", flat=True)
+        value.lower() for value in option.values.values_list("value", flat=True)
     }
     to_create = []
     for value in values:
@@ -1388,9 +1383,7 @@ def _create_option_value(request, product):
             f"{len(to_create)} value(s) added to \u201c{option.name}\u201d.",
         )
     else:
-        messages.info(
-            request, f"\u201c{option.name}\u201d already has those values."
-        )
+        messages.info(request, f"\u201c{option.name}\u201d already has those values.")
     return redirect(_step_url(product, "options"))
 
 
@@ -1411,7 +1404,9 @@ def _save_option_values(request, product):
             continue
 
         value_ids = request.POST.getlist(f"values_{option_id}")
-        values = list(ProductOptionValue.objects.filter(pk__in=value_ids, option=option))
+        values = list(
+            ProductOptionValue.objects.filter(pk__in=value_ids, option=option)
+        )
 
         if not values:
             errors.append(
@@ -1502,7 +1497,9 @@ def _save_variants(request, product):
     if images_saved:
         messages.success(request, f"{images_saved} variant image(s) saved.")
     if skipped:
-        messages.info(request, f"{skipped} row(s) skipped \u2014 no SKU, or already exists.")
+        messages.info(
+            request, f"{skipped} row(s) skipped \u2014 no SKU, or already exists."
+        )
     for error in errors:
         messages.error(request, error)
     for error in image_errors:

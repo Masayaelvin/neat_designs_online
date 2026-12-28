@@ -1,9 +1,14 @@
+import hashlib
+import hmac
+import json
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase, RequestFactory, override_settings
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.cart.models import Cart, CartItem
@@ -12,28 +17,24 @@ from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.delivery.models import Courier, CourierDestination
 from apps.orders.choices import OrderStatus
+from apps.orders.models import Order, Payment
+from apps.orders.payment_choices import PaymentMethod, PaymentStatus
+from apps.orders.providers.daraja_provider import DarajaError
+from apps.orders.providers.paystack_provider import PaystackError
 from apps.orders.services import create_order_from_cart
 from apps.orders.services.expiration_service import (
     expire_order,
     expire_pending_orders,
 )
-from unittest.mock import patch
-from django.urls import reverse
-from apps.orders.services.paystack_service import verify_and_process_payment
-from apps.orders.providers.paystack_provider import PaystackError
 from apps.orders.services.inventory_service import get_available_stock
-from apps.orders.models import Order, OrderItem, Payment
-from apps.orders.payment_choices import PaymentMethod, PaymentStatus
 from apps.orders.services.payment_service import (
     initiate_payment,
     start_mpesa_payment,
 )
-from apps.orders.providers.daraja_provider import DarajaError
-import hashlib
-import hmac
-import json
+from apps.orders.services.paystack_service import verify_and_process_payment
 
 User = get_user_model()
+
 
 class CreateOrderFromCartTests(TestCase):
     """Tests for creating orders from authenticated customer carts."""
@@ -240,9 +241,7 @@ class CreateOrderFromCartTests(TestCase):
     def test_clears_cart_after_order_creation(self):
         self.create_shop_collection_order()
 
-        self.assertFalse(
-            CartItem.objects.filter(cart=self.cart).exists()
-        )
+        self.assertFalse(CartItem.objects.filter(cart=self.cart).exists())
 
     def test_rejects_insufficient_stock(self):
         self.variant.stock_quantity = 1
@@ -252,9 +251,7 @@ class CreateOrderFromCartTests(TestCase):
             self.create_shop_collection_order()
 
         self.assertEqual(Order.objects.count(), 0)
-        self.assertTrue(
-            CartItem.objects.filter(pk=self.cart_item.pk).exists()
-        )
+        self.assertTrue(CartItem.objects.filter(pk=self.cart_item.pk).exists())
 
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 1)
@@ -315,13 +312,10 @@ class CreateOrderFromCartTests(TestCase):
 
         self.assertEqual(Order.objects.count(), 1)
 
-
     def test_expired_reservation_releases_available_stock(self):
         order = self.create_shop_collection_order()
 
-        order.reservation_expires_at = (
-            timezone.now() - timedelta(minutes=1)
-        )
+        order.reservation_expires_at = timezone.now() - timedelta(minutes=1)
         order.save(update_fields=["reservation_expires_at"])
 
         self.variant.refresh_from_db()
@@ -330,7 +324,6 @@ class CreateOrderFromCartTests(TestCase):
             get_available_stock(self.variant),
             10,
         )
-
 
     def test_expires_order_after_reservation_deadline(self):
         order = self.create_shop_collection_order()
@@ -351,14 +344,10 @@ class CreateOrderFromCartTests(TestCase):
             10,
         )
 
-    @patch(
-        "apps.orders.services.expiration_service.notify_order_expired"
-    )
+    @patch("apps.orders.services.expiration_service.notify_order_expired")
     def test_expiration_notification_runs_after_commit(self, mock_notify):
         order = self.create_shop_collection_order()
-        order.reservation_expires_at = (
-            timezone.now() - timedelta(minutes=1)
-        )
+        order.reservation_expires_at = timezone.now() - timedelta(minutes=1)
         order.save(update_fields=["reservation_expires_at"])
 
         with self.captureOnCommitCallbacks(execute=True):
@@ -389,9 +378,7 @@ class CreateOrderFromCartTests(TestCase):
         order = self.create_shop_collection_order()
 
         order.status = OrderStatus.PAID
-        order.reservation_expires_at = (
-            timezone.now() - timedelta(minutes=1)
-        )
+        order.reservation_expires_at = timezone.now() - timedelta(minutes=1)
         order.save(
             update_fields=[
                 "status",
@@ -409,9 +396,7 @@ class CreateOrderFromCartTests(TestCase):
     def test_expires_pending_orders_in_batch(self):
         order = self.create_shop_collection_order()
 
-        order.reservation_expires_at = (
-            timezone.now() - timedelta(minutes=1)
-        )
+        order.reservation_expires_at = timezone.now() - timedelta(minutes=1)
         order.save(update_fields=["reservation_expires_at"])
 
         expired_count = expire_pending_orders()
@@ -425,9 +410,7 @@ class CreateOrderFromCartTests(TestCase):
             get_available_stock(self.variant),
             10,
         )
-    
 
-    
     def test_initiates_payment_successfully(self):
         order = self.create_shop_collection_order()
 
@@ -494,9 +477,7 @@ class CreateOrderFromCartTests(TestCase):
     def test_rejects_payment_for_expired_order(self):
         order = self.create_shop_collection_order()
 
-        order.reservation_expires_at = (
-            timezone.now() - timedelta(minutes=1)
-        )
+        order.reservation_expires_at = timezone.now() - timedelta(minutes=1)
         order.save(update_fields=["reservation_expires_at"])
 
         with self.assertRaises(ValidationError):
@@ -509,9 +490,7 @@ class CreateOrderFromCartTests(TestCase):
         order.refresh_from_db()
 
         self.assertEqual(order.status, OrderStatus.EXPIRED)
-        self.assertFalse(
-            Payment.objects.filter(order=order).exists()
-        )
+        self.assertFalse(Payment.objects.filter(order=order).exists())
 
     def test_rejects_payment_from_another_customer(self):
         order = self.create_shop_collection_order()
@@ -528,9 +507,7 @@ class CreateOrderFromCartTests(TestCase):
                 method=PaymentMethod.MPESA,
             )
 
-        self.assertFalse(
-            Payment.objects.filter(order=order).exists()
-        )
+        self.assertFalse(Payment.objects.filter(order=order).exists())
 
     def test_rejects_invalid_payment_method(self):
         order = self.create_shop_collection_order()
@@ -542,10 +519,7 @@ class CreateOrderFromCartTests(TestCase):
                 method="bitcoin",
             )
 
-        self.assertFalse(
-            Payment.objects.filter(order=order).exists()
-        )
-
+        self.assertFalse(Payment.objects.filter(order=order).exists())
 
     def test_expires_payment_and_order_after_payment_deadline(self):
         order = self.create_shop_collection_order()
@@ -579,7 +553,6 @@ class CreateOrderFromCartTests(TestCase):
             10,
         )
 
-
     def test_does_not_expire_order_while_payment_is_still_active(self):
         order = self.create_shop_collection_order()
 
@@ -592,9 +565,7 @@ class CreateOrderFromCartTests(TestCase):
         future_expiry = timezone.now() + timedelta(minutes=5)
 
         # Simulate an inconsistent order deadline.
-        order.reservation_expires_at = (
-            timezone.now() - timedelta(minutes=1)
-        )
+        order.reservation_expires_at = timezone.now() - timedelta(minutes=1)
         order.save(update_fields=["reservation_expires_at"])
 
         payment.expires_at = future_expiry
@@ -620,7 +591,6 @@ class CreateOrderFromCartTests(TestCase):
             future_expiry,
         )
 
-
     def create_card_payment(self):
         order = self.create_shop_collection_order()
 
@@ -645,9 +615,7 @@ class CreateOrderFromCartTests(TestCase):
     def test_successful_payment_deducts_stock(self, mock_verify):
         order, payment = self.create_card_payment()
 
-        mock_verify.return_value = (
-            self.get_successful_paystack_response(payment)
-        )
+        mock_verify.return_value = self.get_successful_paystack_response(payment)
 
         result = verify_and_process_payment(
             reference=payment.provider_reference,
@@ -671,9 +639,7 @@ class CreateOrderFromCartTests(TestCase):
     ):
         order, payment = self.create_card_payment()
 
-        mock_verify.return_value = (
-            self.get_successful_paystack_response(payment)
-        )
+        mock_verify.return_value = self.get_successful_paystack_response(payment)
 
         verify_and_process_payment(
             reference=payment.provider_reference,
@@ -770,14 +736,10 @@ class CreateOrderFromCartTests(TestCase):
     def test_late_successful_payment_requires_review(self, mock_verify):
         order, payment = self.create_card_payment()
 
-        order.reservation_expires_at = (
-            timezone.now() - timedelta(minutes=1)
-        )
+        order.reservation_expires_at = timezone.now() - timedelta(minutes=1)
         order.save(update_fields=["reservation_expires_at"])
 
-        mock_verify.return_value = (
-            self.get_successful_paystack_response(payment)
-        )
+        mock_verify.return_value = self.get_successful_paystack_response(payment)
 
         verify_and_process_payment(
             reference=payment.provider_reference,
@@ -798,9 +760,7 @@ class CreateOrderFromCartTests(TestCase):
         self.variant.stock_quantity = 1
         self.variant.save(update_fields=["stock_quantity"])
 
-        mock_verify.return_value = (
-            self.get_successful_paystack_response(payment)
-        )
+        mock_verify.return_value = self.get_successful_paystack_response(payment)
 
         verify_and_process_payment(
             reference=payment.provider_reference,
@@ -1063,9 +1023,7 @@ class CreateOrderFromCartTests(TestCase):
         order = self.create_shop_collection_order()
         self.client.force_login(self.user)
 
-        mock_start_payment.side_effect = ValidationError(
-            "Invalid phone number."
-        )
+        mock_start_payment.side_effect = ValidationError("Invalid phone number.")
 
         response = self.client.post(
             reverse(
@@ -1091,9 +1049,7 @@ class CreateOrderFromCartTests(TestCase):
         order = self.create_shop_collection_order()
         self.client.force_login(self.user)
 
-        mock_start_payment.side_effect = DarajaError(
-            "Provider rejected the request."
-        )
+        mock_start_payment.side_effect = DarajaError("Provider rejected the request.")
 
         response = self.client.post(
             reverse(
@@ -1227,7 +1183,6 @@ class CreateOrderFromCartTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    
     def make_webhook_signature(self, payload):
         secret = "sk_test_webhook_secret"
 
@@ -1245,12 +1200,14 @@ class CreateOrderFromCartTests(TestCase):
     ):
         order, payment = self.create_card_payment()
 
-        payload = json.dumps({
-            "event": "charge.success",
-            "data": {
-                "reference": payment.provider_reference,
-            },
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "event": "charge.success",
+                "data": {
+                    "reference": payment.provider_reference,
+                },
+            }
+        ).encode("utf-8")
 
         response = self.client.post(
             reverse("orders:paystack_webhook"),
@@ -1270,10 +1227,12 @@ class CreateOrderFromCartTests(TestCase):
         self,
         mock_process,
     ):
-        payload = json.dumps({
-            "event": "charge.success",
-            "data": {"reference": "ND-UNKNOWN"},
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "event": "charge.success",
+                "data": {"reference": "ND-UNKNOWN"},
+            }
+        ).encode("utf-8")
 
         response = self.client.post(
             reverse("orders:paystack_webhook"),
@@ -1291,10 +1250,12 @@ class CreateOrderFromCartTests(TestCase):
         self,
         mock_process,
     ):
-        payload = json.dumps({
-            "event": "charge.success",
-            "data": {"reference": "ND-UNKNOWN"},
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "event": "charge.success",
+                "data": {"reference": "ND-UNKNOWN"},
+            }
+        ).encode("utf-8")
 
         response = self.client.post(
             reverse("orders:paystack_webhook"),
@@ -1311,10 +1272,12 @@ class CreateOrderFromCartTests(TestCase):
         self,
         mock_process,
     ):
-        payload = json.dumps({
-            "event": "transfer.success",
-            "data": {},
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "event": "transfer.success",
+                "data": {},
+            }
+        ).encode("utf-8")
 
         response = self.client.post(
             reverse("orders:paystack_webhook"),
@@ -1332,10 +1295,12 @@ class CreateOrderFromCartTests(TestCase):
         self,
         mock_process,
     ):
-        payload = json.dumps({
-            "event": "charge.success",
-            "data": {"reference": "ND-UNKNOWN"},
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "event": "charge.success",
+                "data": {"reference": "ND-UNKNOWN"},
+            }
+        ).encode("utf-8")
 
         response = self.client.post(
             reverse("orders:paystack_webhook"),
@@ -1359,10 +1324,12 @@ class CreateOrderFromCartTests(TestCase):
             "Could not verify the transaction with Paystack."
         )
 
-        payload = json.dumps({
-            "event": "charge.success",
-            "data": {"reference": payment.provider_reference},
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "event": "charge.success",
+                "data": {"reference": payment.provider_reference},
+            }
+        ).encode("utf-8")
 
         response = self.client.post(
             reverse("orders:paystack_webhook"),
@@ -1391,7 +1358,6 @@ class CreateOrderFromCartTests(TestCase):
         self.assertEqual(response.status_code, 400)
         mock_process.assert_not_called()
 
-
     @override_settings(PAYSTACK_SECRET_KEY="sk_test_webhook_secret")
     @patch("apps.orders.services.paystack_service.verify_transaction")
     def test_callback_then_webhook_does_not_deduct_stock_twice(
@@ -1400,9 +1366,7 @@ class CreateOrderFromCartTests(TestCase):
     ):
         order, payment = self.create_card_payment()
 
-        mock_verify.return_value = (
-            self.get_successful_paystack_response(payment)
-        )
+        mock_verify.return_value = self.get_successful_paystack_response(payment)
 
         self.client.force_login(self.user)
 
@@ -1424,12 +1388,14 @@ class CreateOrderFromCartTests(TestCase):
         self.assertEqual(self.variant.stock_quantity, 8)
 
         # Second notification: Paystack sends its webhook.
-        payload = json.dumps({
-            "event": "charge.success",
-            "data": {
-                "reference": payment.provider_reference,
-            },
-        }).encode("utf-8")
+        payload = json.dumps(
+            {
+                "event": "charge.success",
+                "data": {
+                    "reference": payment.provider_reference,
+                },
+            }
+        ).encode("utf-8")
 
         webhook_response = self.client.post(
             reverse("orders:paystack_webhook"),
@@ -1532,4 +1498,4 @@ class CreateOrderFromCartTests(TestCase):
             )
 
         mock_stk_push.assert_not_called()
-        self.assertEqual(Payment.objects.count(), 0)    
+        self.assertEqual(Payment.objects.count(), 0)

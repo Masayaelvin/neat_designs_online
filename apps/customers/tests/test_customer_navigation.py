@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 
+from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
-from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 

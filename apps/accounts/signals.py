@@ -1,4 +1,3 @@
-
 from django.contrib.auth.signals import user_logged_in
 from django.contrib.sessions.models import Session
 from django.dispatch import receiver
@@ -50,9 +49,7 @@ def register_user_session(sender, request, user, **kwargs):
     if not session_key:
         return
 
-    session = Session.objects.filter(
-        session_key=session_key
-    ).first()
+    session = Session.objects.filter(session_key=session_key).first()
 
     if session is None:
         return

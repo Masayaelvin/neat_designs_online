@@ -5,9 +5,7 @@ from ..models import Address
 
 @transaction.atomic
 def create_address(customer, **address_data):
-    addresses = Address.objects.select_for_update().filter(
-        customer=customer
-    )
+    addresses = Address.objects.select_for_update().filter(customer=customer)
 
     has_addresses = addresses.exists()
 
@@ -25,9 +23,7 @@ def create_address(customer, **address_data):
 
 @transaction.atomic
 def set_default_address(customer, address):
-    addresses = Address.objects.select_for_update().filter(
-        customer=customer
-    )
+    addresses = Address.objects.select_for_update().filter(customer=customer)
 
     if not addresses.filter(pk=address.pk).exists():
         raise ValueError("This address does not belong to this customer.")
@@ -42,9 +38,7 @@ def set_default_address(customer, address):
 
 @transaction.atomic
 def delete_address(customer, address):
-    addresses = Address.objects.select_for_update().filter(
-        customer=customer
-    )
+    addresses = Address.objects.select_for_update().filter(customer=customer)
 
     if not addresses.filter(pk=address.pk).exists():
         raise ValueError("This address does not belong to this customer.")

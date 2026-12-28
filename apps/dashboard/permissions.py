@@ -2,7 +2,6 @@
 
 from functools import wraps
 
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -34,7 +33,9 @@ def dashboard_permission_required(*permissions):
         @staff_required
         @wraps(view)
         def _wrapped(request, *args, **kwargs):
-            if not request.user.is_superuser and not request.user.has_perms(permissions):
+            if not request.user.is_superuser and not request.user.has_perms(
+                permissions
+            ):
                 raise PermissionDenied("You do not have permission for this action.")
             return view(request, *args, **kwargs)
 
@@ -50,7 +51,9 @@ def superuser_required(view):
     @wraps(view)
     def _wrapped(request, *args, **kwargs):
         if not request.user.is_superuser:
-            raise PermissionDenied("Only the main administrator can perform this action.")
+            raise PermissionDenied(
+                "Only the main administrator can perform this action."
+            )
         return view(request, *args, **kwargs)
 
     return _wrapped

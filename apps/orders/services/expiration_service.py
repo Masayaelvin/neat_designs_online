@@ -1,14 +1,12 @@
-
 from django.db import transaction
 from django.utils import timezone
 
-from apps.orders.choices import OrderStatus
-from apps.orders.models import Order, Payment
-from apps.orders.payment_choices import PaymentStatus
 from apps.notifications.services.notification_service import (
     notify_order_expired,
 )
-
+from apps.orders.choices import OrderStatus
+from apps.orders.models import Order, Payment
+from apps.orders.payment_choices import PaymentStatus
 
 ACTIVE_PAYMENT_STATUSES = (
     PaymentStatus.PENDING,
@@ -36,10 +34,7 @@ def expire_order(order_id, *, now=None):
     if order.status != OrderStatus.PENDING_PAYMENT:
         return False
 
-    if (
-        order.reservation_expires_at is None
-        or order.reservation_expires_at > now
-    ):
+    if order.reservation_expires_at is None or order.reservation_expires_at > now:
         return False
 
     active_payments = list(
@@ -54,10 +49,7 @@ def expire_order(order_id, *, now=None):
     future_expiries = [
         payment.expires_at
         for payment in active_payments
-        if (
-            payment.expires_at is not None
-            and payment.expires_at > now
-        )
+        if (payment.expires_at is not None and payment.expires_at > now)
     ]
 
     if future_expiries:
@@ -72,9 +64,7 @@ def expire_order(order_id, *, now=None):
 
     for payment in active_payments:
         payment.status = PaymentStatus.EXPIRED
-        payment.save(
-            update_fields=["status", "updated_at"]
-        )
+        payment.save(update_fields=["status", "updated_at"])
 
     order.status = OrderStatus.EXPIRED
     order.save(update_fields=["status", "updated_at"])

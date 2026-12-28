@@ -61,7 +61,11 @@ class DeliveryManagementTests(TestCase):
     def test_dashboard_creates_courier_and_destination(self):
         response = self.client.post(
             reverse("dashboard:delivery_service_create"),
-            {"name": "ParcelGrid", "description": "Parcel collection", "is_active": "on"},
+            {
+                "name": "ParcelGrid",
+                "description": "Parcel collection",
+                "is_active": "on",
+            },
         )
 
         self.assertRedirects(
@@ -144,5 +148,7 @@ class DeliveryManagementTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Ensure this value is greater than or equal to 0.")
+        self.assertContains(
+            response, "Ensure this value is greater than or equal to 0."
+        )
         self.assertFalse(CourierDestination.objects.exists())

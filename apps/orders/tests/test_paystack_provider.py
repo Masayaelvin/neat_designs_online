@@ -1,30 +1,18 @@
-
+import hashlib
+import hmac
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
-import hashlib
-import hmac
-
 from django.conf import settings
-
-from apps.orders.providers.paystack_provider import verify_webhook_signature
-
-from django.test import SimpleTestCase, override_settings, TestCase
-
-from apps.orders.providers.paystack_provider import (
-    PaystackError,
-    _to_smallest_currency_unit,
-    initialize_transaction,
-)
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.orders.providers.paystack_provider import (
     PaystackError,
     _to_smallest_currency_unit,
     initialize_transaction,
     verify_transaction,
+    verify_webhook_signature,
 )
-
-
 
 
 @override_settings(
@@ -32,15 +20,12 @@ from apps.orders.providers.paystack_provider import (
     PAYSTACK_BASE_URL="https://api.paystack.co",
 )
 class PaystackProviderTests(SimpleTestCase):
-
     def setUp(self):
         self.transaction_data = {
             "status": True,
             "message": "Authorization URL created",
             "data": {
-                "authorization_url": (
-                    "https://checkout.paystack.com/example"
-                ),
+                "authorization_url": ("https://checkout.paystack.com/example"),
                 "access_code": "example_access_code",
                 "reference": "ND-TEST-REFERENCE",
             },
@@ -156,13 +141,11 @@ class PaystackProviderTests(SimpleTestCase):
             initialize_transaction(**self.request_data)
 
 
-
 @override_settings(
     PAYSTACK_SECRET_KEY="sk_test_example",
     PAYSTACK_BASE_URL="https://api.paystack.co",
 )
 class PaystackVerificationTests(SimpleTestCase):
-
     def setUp(self):
         self.reference = "ND-TEST-REFERENCE"
 
@@ -200,8 +183,7 @@ class PaystackVerificationTests(SimpleTestCase):
 
         self.assertEqual(
             args[0],
-            "https://api.paystack.co/transaction/verify/"
-            "ND-TEST-REFERENCE",
+            "https://api.paystack.co/transaction/verify/ND-TEST-REFERENCE",
         )
         self.assertEqual(
             kwargs["headers"]["Authorization"],
@@ -246,8 +228,8 @@ class PaystackVerificationTests(SimpleTestCase):
 
         mock_get.assert_not_called()
 
-class PaystackWebhookSignatureTests(TestCase):
 
+class PaystackWebhookSignatureTests(TestCase):
     def test_valid_webhook_signature_is_accepted(self):
         payload = b'{"event":"charge.success"}'
 

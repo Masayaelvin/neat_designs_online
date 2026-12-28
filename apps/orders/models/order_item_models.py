@@ -1,4 +1,3 @@
-
 import uuid
 from decimal import Decimal
 
@@ -40,7 +39,7 @@ class OrderItem(models.Model):
     product_brand = models.CharField(max_length=150, blank=True)
     sku = models.CharField(max_length=100)
     selected_options = models.JSONField(default=dict, blank=True)
-    
+
     # Storage path of the image shown when the customer purchased.
     product_image = models.CharField(
         max_length=500,

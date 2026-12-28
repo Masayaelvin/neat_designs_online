@@ -31,11 +31,7 @@ urlpatterns = [
         views.address_set_default,
         name="address_set_default",
     ),
-    path(
-        "account/",
-        views.dashboard,
-        name="dashboard"
-    ),
+    path("account/", views.dashboard, name="dashboard"),
     path("account/personal-details/", views.profile, name="profile"),
     path(
         "account/orders/",
@@ -67,5 +63,4 @@ urlpatterns = [
         views.revoke_other_sessions,
         name="revoke_other_sessions",
     ),
-    
 ]

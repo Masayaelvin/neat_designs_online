@@ -1,8 +1,8 @@
 from django import forms
+from django.contrib.auth import get_user_model
 from phonenumber_field.formfields import PhoneNumberField
 
 from .models import Address
-from django.contrib.auth import get_user_model
 
 User = get_user_model()
 
@@ -61,7 +61,6 @@ class PersonalDetailsForm(forms.ModelForm):
         self.fields["phone_number"].initial = profile.phone_number
         self.fields["date_of_birth"].initial = profile.date_of_birth
 
-    
     def save(self, commit=True):
         user = super().save(commit=commit)
 
@@ -69,9 +68,7 @@ class PersonalDetailsForm(forms.ModelForm):
             profile = user.customer_profile
             profile.phone_number = self.cleaned_data["phone_number"]
             profile.date_of_birth = self.cleaned_data["date_of_birth"]
-            profile.save(
-                update_fields=["phone_number", "date_of_birth", "updated_at"]
-            )
+            profile.save(update_fields=["phone_number", "date_of_birth", "updated_at"])
 
         return user
 
@@ -126,5 +123,3 @@ class AddressForm(forms.ModelForm):
                 }
             ),
         }
-
-

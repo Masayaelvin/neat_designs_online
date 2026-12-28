@@ -3,18 +3,18 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core import mail
-from django.test import SimpleTestCase, TestCase, override_settings
 from django.template.loader import render_to_string
+from django.test import SimpleTestCase, TestCase, override_settings
 
+from apps.notifications.services.account_email_service import (
+    send_welcome_email,
+)
 from apps.notifications.services.order_email_service import (
     send_fulfilment_email,
     send_order_expired_email,
 )
 from apps.notifications.services.payment_email_service import (
     send_payment_notification,
-)
-from apps.notifications.services.account_email_service import (
-    send_welcome_email,
 )
 
 

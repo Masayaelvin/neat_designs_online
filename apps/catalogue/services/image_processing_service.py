@@ -1,13 +1,10 @@
-from io import BytesIO
 import warnings
-
-from PIL import Image as PILImage
-from PIL import ImageOps
-from PIL import UnidentifiedImageError
+from io import BytesIO
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-
+from PIL import Image as PILImage
+from PIL import ImageOps, UnidentifiedImageError
 
 MAX_UPLOAD_SIZE = 2 * 1024 * 1024
 MAX_IMAGE_DIMENSION = 2000
@@ -23,9 +20,7 @@ SUPPORTED_FORMATS = {"JPEG", "PNG", "WEBP"}
 def _prepare_image(uploaded_file):
     """Open, validate and normalize an uploaded image."""
     if uploaded_file.size > MAX_UPLOAD_SIZE:
-        raise ValidationError(
-            "Image size cannot exceed 2 MB."
-        )
+        raise ValidationError("Image size cannot exceed 2 MB.")
 
     try:
         uploaded_file.seek(0)
@@ -39,14 +34,10 @@ def _prepare_image(uploaded_file):
             image = PILImage.open(uploaded_file)
 
             if image.format not in SUPPORTED_FORMATS:
-                raise ValidationError(
-                    "Please upload a JPEG, PNG or WebP image."
-                )
+                raise ValidationError("Please upload a JPEG, PNG or WebP image.")
 
             if image.width * image.height > MAX_IMAGE_PIXELS:
-                raise ValidationError(
-                    "This image has too many pixels to process."
-                )
+                raise ValidationError("This image has too many pixels to process.")
 
             image.load()
             image = ImageOps.exif_transpose(image)

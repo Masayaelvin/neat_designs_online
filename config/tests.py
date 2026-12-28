@@ -43,10 +43,7 @@ class TestSettingsIsolationTests(SimpleTestCase):
 
     def test_production_settings_do_not_override_provider_configuration(self):
         production_settings = (
-            Path(settings.BASE_DIR)
-            / "config"
-            / "settings"
-            / "production.py"
+            Path(settings.BASE_DIR) / "config" / "settings" / "production.py"
         ).read_text()
         self.assertIn("from .base import *", production_settings)
         self.assertNotIn("DARAJA_BUSINESS_SHORTCODE =", production_settings)

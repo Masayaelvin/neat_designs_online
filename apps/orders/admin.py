@@ -1,13 +1,11 @@
-from django.contrib import admin
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 
 from apps.orders.choices import OrderStatus
+from apps.orders.models import Order, OrderItem, Payment
 from apps.orders.services.fulfilment_service import (
     transition_order_status,
 )
-
-from apps.orders.models import Order, OrderItem, Payment
 
 
 class OrderItemInline(admin.TabularInline):
@@ -251,10 +249,7 @@ class OrderAdmin(admin.ModelAdmin):
         if obj.delivery_method == "shop_collection":
             return "Neat Designs shop collection"
 
-        return (
-            f"{obj.delivery_estate}, "
-            f"{obj.delivery_town}, {obj.delivery_county}"
-        )
+        return f"{obj.delivery_estate}, {obj.delivery_town}, {obj.delivery_county}"
 
 
 @admin.register(OrderItem)

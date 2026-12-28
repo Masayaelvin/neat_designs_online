@@ -1,4 +1,3 @@
-
 import base64
 from unittest.mock import Mock, patch
 
@@ -15,6 +14,7 @@ from apps.orders.providers.daraja_provider import (
     query_stk_push,
 )
 
+
 @override_settings(
     DARAJA_BASE_URL="https://sandbox.safaricom.co.ke",
     DARAJA_CONSUMER_KEY="test-daraja-consumer-key",
@@ -26,7 +26,6 @@ from apps.orders.providers.daraja_provider import (
     DARAJA_PARTY_B="174379",
 )
 class DarajaProviderTests(SimpleTestCase):
-
     def test_normalize_phone_number_from_local_format(self):
         self.assertEqual(
             normalize_phone_number("0712345678"),
@@ -60,9 +59,9 @@ class DarajaProviderTests(SimpleTestCase):
         passkey = "test-passkey"
         timestamp = "20261219165900"
 
-        expected = base64.b64encode(
-            f"{shortcode}{passkey}{timestamp}".encode()
-        ).decode("utf-8")
+        expected = base64.b64encode(f"{shortcode}{passkey}{timestamp}".encode()).decode(
+            "utf-8"
+        )
 
         self.assertEqual(
             generate_stk_password(
@@ -157,7 +156,6 @@ class DarajaProviderTests(SimpleTestCase):
         DARAJA_TRANSACTION_TYPE="CustomerBuyGoodsOnline",
         DARAJA_PARTY_B="600000",
     )
-
     @patch("apps.orders.providers.daraja_provider.requests.post")
     @patch("apps.orders.providers.daraja_provider.get_access_token")
     @patch("apps.orders.providers.daraja_provider._get_timestamp")
@@ -194,7 +192,6 @@ class DarajaProviderTests(SimpleTestCase):
         )
         self.assertEqual(payload["PartyB"], "600000")
         self.assertEqual(payload["BusinessShortCode"], "174379")
-
 
     @patch("apps.orders.providers.daraja_provider.requests.post")
     @patch("apps.orders.providers.daraja_provider.get_access_token")
@@ -273,9 +270,7 @@ class DarajaProviderTests(SimpleTestCase):
                 callback_url="https://example.ngrok-free.dev/callback/",
             )
 
-        self.assertFalse(
-            context.exception.request_may_have_been_sent
-        )
+        self.assertFalse(context.exception.request_may_have_been_sent)
         self.assertIn(
             "rejected",
             str(context.exception).lower(),

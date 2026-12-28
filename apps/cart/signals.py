@@ -1,4 +1,3 @@
-
 import logging
 
 from django.contrib import messages
@@ -32,8 +31,7 @@ def merge_cart_after_login(sender, request, user, **kwargs):
 
         messages.warning(
             request,
-            "We couldn't merge your guest cart. "
-            "Please review your shopping bag.",
+            "We couldn't merge your guest cart. Please review your shopping bag.",
         )
         return
 

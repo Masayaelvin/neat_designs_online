@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -55,9 +54,7 @@ def get_delivery_options():
 def get_destination_delivery_fee(destination_id):
     """Return the customer-facing fee for an active destination."""
     try:
-        destination = CourierDestination.objects.select_related(
-            "courier"
-        ).get(
+        destination = CourierDestination.objects.select_related("courier").get(
             pk=destination_id,
             is_active=True,
             courier__is_active=True,

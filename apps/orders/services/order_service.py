@@ -1,9 +1,10 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Prefetch
-from datetime import timedelta
+from django.utils import timezone
 
 from apps.cart.models import Cart, CartItem
 from apps.catalogue.models import ProductImage, ProductVariant
@@ -14,14 +15,12 @@ from apps.delivery.services.delivery_service import (
     get_destination_delivery_fee,
     get_shop_collection_fee,
 )
-from datetime import timedelta
-from django.utils import timezone
-from apps.orders.services.inventory_service import get_available_stock
-from apps.orders.choices import OrderStatus
-from apps.orders.models import Order, OrderItem
 from apps.notifications.services.notification_service import (
     notify_order_received,
 )
+from apps.orders.choices import OrderStatus
+from apps.orders.models import Order, OrderItem
+from apps.orders.services.inventory_service import get_available_stock
 
 
 @transaction.atomic
@@ -33,26 +32,32 @@ def create_order_from_cart(
     destination_id=None,
 ):
     """
-        Create an order from an authenticated customer's database cart.
+    Create an order from an authenticated customer's database cart.
 
-        Revalidate cart items, available stock, prices, address, and delivery
-        details before creating the order. Reserve stock for ten minutes
-        without deducting physical inventory. Clear the cart only after the
-        transaction commits.
+    Revalidate cart items, available stock, prices, address, and delivery
+    details before creating the order. Reserve stock for ten minutes
+    without deducting physical inventory. Clear the cart only after the
+    transaction commits.
     """
 
     # Lock the cart to prevent concurrent checkout submissions.
-    cart = Cart.objects.select_for_update().filter(
-        user=user,
-    ).first()
+    cart = (
+        Cart.objects.select_for_update()
+        .filter(
+            user=user,
+        )
+        .first()
+    )
 
     if cart is None:
         raise ValidationError("Your shopping bag is empty.")
 
     cart_items = list(
-        CartItem.objects.select_for_update().filter(
+        CartItem.objects.select_for_update()
+        .filter(
             cart=cart,
-        ).order_by("pk")
+        )
+        .order_by("pk")
     )
 
     if not cart_items:
@@ -79,10 +84,7 @@ def create_order_from_cart(
         .order_by("pk")
     )
 
-    variants_by_id = {
-        variant.pk: variant
-        for variant in variants
-    }
+    variants_by_id = {variant.pk: variant for variant in variants}
 
     # Revalidate every cart item and calculate current prices.
     order_lines = []
@@ -101,9 +103,7 @@ def create_order_from_cart(
             not variant.is_active
             or variant.product.status != variant.product.Status.ACTIVE
         ):
-            raise ValidationError(
-                f"{variant.product.name} is no longer available."
-            )
+            raise ValidationError(f"{variant.product.name} is no longer available.")
 
         available_stock = get_available_stock(
             variant,
@@ -112,8 +112,7 @@ def create_order_from_cart(
 
         if available_stock < cart_item.quantity:
             raise ValidationError(
-                f"{variant.product.name}: only "
-                f"{available_stock} unit(s) are available."
+                f"{variant.product.name}: only {available_stock} unit(s) are available."
             )
 
         unit_price = variant.effective_price
@@ -125,60 +124,43 @@ def create_order_from_cart(
         )
 
         selected_options = {
-            assignment.option_value.option.name:
-            assignment.option_value.value
+            assignment.option_value.option.name: assignment.option_value.value
             for assignment in option_values
         }
 
-        product_images = variant.product.order_images
+        product_images = getattr(variant.product, "order_images", [])
 
         variant_image = next(
-            (
-                image
-                for image in product_images
-                if image.variant_id == variant.pk
-            ),
+            (image for image in product_images if image.variant_id == variant.pk),
             None,
         )
 
         product_images_only = [
-            image
-            for image in product_images
-            if image.variant_id is None
+            image for image in product_images if image.variant_id is None
         ]
 
         primary_product_image = next(
-            (
-                image
-                for image in product_images_only
-                if image.is_primary
-            ),
+            (image for image in product_images_only if image.is_primary),
             None,
         )
 
         selected_image = (
             variant_image
             or primary_product_image
-            or (
-                product_images_only[0]
-                if product_images_only
-                else None
-            )
+            or (product_images_only[0] if product_images_only else None)
             or (product_images[0] if product_images else None)
         )
-        
-        order_lines.append({
-            "cart_item": cart_item,
-            "variant": variant,
-            "unit_price": unit_price,
-            "line_total": line_total,
-            "selected_options": selected_options,
-            "product_image": (
-                selected_image.image.name
-                if selected_image
-                else ""
-            ),
-        })
+
+        order_lines.append(
+            {
+                "cart_item": cart_item,
+                "variant": variant,
+                "unit_price": unit_price,
+                "line_total": line_total,
+                "selected_options": selected_options,
+                "product_image": (selected_image.image.name if selected_image else ""),
+            }
+        )
 
         subtotal += line_total
 
@@ -192,9 +174,7 @@ def create_order_from_cart(
             customer__user=user,
         )
     except (Address.DoesNotExist, ValueError, ValidationError) as exc:
-        raise ValidationError(
-            "Please select a valid saved delivery address."
-        ) from exc
+        raise ValidationError("Please select a valid saved delivery address.") from exc
 
     # Validate delivery details and calculate the customer-facing fee.
     courier = None
@@ -247,10 +227,7 @@ def create_order_from_cart(
         raise ValidationError("Please select a valid delivery method.")
 
     # Use the saved address as the recipient snapshot.
-    customer_phone = (
-        address.customer.phone_number
-        or address.recipient_phone
-    )
+    customer_phone = address.customer.phone_number or address.recipient_phone
 
     order = Order.objects.create(
         customer=user,
@@ -260,12 +237,8 @@ def create_order_from_cart(
         delivery_method=delivery_method,
         courier_destination=destination,
         courier_name=courier.name if courier else "",
-        destination_name=(
-            destination.destination_name if destination else ""
-        ),
-        destination_address=(
-            destination.destination_address if destination else ""
-        ),
+        destination_name=(destination.destination_name if destination else ""),
+        destination_address=(destination.destination_address if destination else ""),
         recipient_name=address.recipient_name,
         recipient_phone=str(address.recipient_phone),
         delivery_county=address.county,
@@ -277,9 +250,7 @@ def create_order_from_cart(
         subtotal=subtotal,
         total=subtotal + delivery_fee,
         status=OrderStatus.PENDING_PAYMENT,
-        reservation_expires_at=(
-            reservation_created_at + timedelta(minutes=10)
-        ),
+        reservation_expires_at=(reservation_created_at + timedelta(minutes=10)),
     )
 
     # Save historical product details and reserve stock.
@@ -304,7 +275,6 @@ def create_order_from_cart(
                 line_total=line["line_total"],
             )
         )
-
 
     OrderItem.objects.bulk_create(order_items)
 

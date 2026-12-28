@@ -2,6 +2,7 @@ from django.conf import settings
 from django.db import models
 from phonenumber_field.modelfields import PhoneNumberField
 
+
 class CustomerProfile(models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -25,7 +26,6 @@ class CustomerProfile(models.Model):
 
 
 class Address(models.Model):
-
     class AddressLabel(models.TextChoices):
         HOME = "home", "Home"
         WORK = "work", "Work"
