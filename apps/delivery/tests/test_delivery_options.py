@@ -27,9 +27,7 @@ class DeliveryOptionsTests(TestCase):
             handling_fee=Decimal("60.00"),
             is_active=False,
         )
-        courier_without_destinations = Courier.objects.create(
-            name="New Courier"
-        )
+        courier_without_destinations = Courier.objects.create(name="New Courier")
         inactive_courier = Courier.objects.create(
             name="Inactive Courier",
             is_active=False,
@@ -53,7 +51,10 @@ class DeliveryOptionsTests(TestCase):
         self.assertIn(courier.name, courier_options)
         self.assertTrue(courier_options[courier.name]["available"])
         self.assertEqual(
-            [destination.destination_name for destination in courier_options[courier.name]["destinations"]],
+            [
+                destination.destination_name
+                for destination in courier_options[courier.name]["destinations"]
+            ],
             ["Active destination"],
         )
         self.assertIn(courier_without_destinations.name, courier_options)

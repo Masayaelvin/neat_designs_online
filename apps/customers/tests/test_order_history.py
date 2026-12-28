@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -14,7 +13,6 @@ User = get_user_model()
 
 
 class CustomerOrderHistoryTests(TestCase):
-
     def setUp(self):
         self.user = User.objects.create_user(
             email="customer@example.com",
@@ -54,9 +52,7 @@ class CustomerOrderHistoryTests(TestCase):
         )
 
     def test_anonymous_user_is_redirected_to_login(self):
-        response = self.client.get(
-            reverse("customers:orders")
-        )
+        response = self.client.get(reverse("customers:orders"))
 
         self.assertEqual(response.status_code, 302)
         self.assertIn("/accounts/login/", response.url)
@@ -67,9 +63,7 @@ class CustomerOrderHistoryTests(TestCase):
             password="TestPassword123!",
         )
 
-        response = self.client.get(
-            reverse("customers:orders")
-        )
+        response = self.client.get(reverse("customers:orders"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.order.order_number)
@@ -81,9 +75,7 @@ class CustomerOrderHistoryTests(TestCase):
             password="TestPassword123!",
         )
 
-        response = self.client.get(
-            reverse("customers:orders")
-        )
+        response = self.client.get(reverse("customers:orders"))
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, self.order.order_number)
@@ -127,9 +119,7 @@ class CustomerOrderHistoryTests(TestCase):
             password="TestPassword123!",
         )
 
-        response = self.client.get(
-            reverse("customers:orders")
-        )
+        response = self.client.get(reverse("customers:orders"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(

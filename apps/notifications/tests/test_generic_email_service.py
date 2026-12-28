@@ -9,7 +9,6 @@ from apps.notifications.services.email_service import send_email
     DEFAULT_FROM_EMAIL="Neat Designs <test@neatdesigns.co.ke>",
 )
 class GenericEmailServiceTests(SimpleTestCase):
-
     def test_sends_plain_text_email(self):
         result = send_email(
             subject="Test subject",

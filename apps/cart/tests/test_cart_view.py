@@ -5,9 +5,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.cart.models import CartItem
-from apps.catalogue.models import Product, ProductVariant
 from apps.cart.services import SESSION_CART_KEY
-
+from apps.catalogue.models import Product, ProductVariant
 
 User = get_user_model()
 
@@ -156,9 +155,7 @@ class CartViewTests(TestCase):
         )
 
         self.assertRedirects(response, reverse("cart:detail"))
-        self.assertFalse(
-            CartItem.objects.filter(pk=item.pk).exists()
-        )
+        self.assertFalse(CartItem.objects.filter(pk=item.pk).exists())
 
     def test_authenticated_cart_displays_items_and_badge_quantity(self):
         self.client.force_login(self.user)
@@ -206,9 +203,7 @@ class CartViewTests(TestCase):
         )
 
         self.assertRedirects(remove_response, reverse("cart:detail"))
-        self.assertFalse(
-            CartItem.objects.filter(pk=item.pk).exists()
-        )
+        self.assertFalse(CartItem.objects.filter(pk=item.pk).exists())
 
     def test_inactive_product_remains_visible_and_can_be_removed(self):
         self.client.force_login(self.user)
@@ -231,6 +226,4 @@ class CartViewTests(TestCase):
             {"item_id": str(item.pk)},
         )
 
-        self.assertFalse(
-            CartItem.objects.filter(pk=item.pk).exists()
-        )
+        self.assertFalse(CartItem.objects.filter(pk=item.pk).exists())

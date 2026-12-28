@@ -4,18 +4,15 @@ from django.contrib.admin.widgets import FilteredSelectMultiple
 from django.db import transaction
 from django.forms.models import BaseInlineFormSet
 
+from apps.catalogue.services.product_image_service import (
+    create_product_image,
+    delete_product_image,
+    update_product_image,
+)
 from apps.catalogue.services.product_service import (
     activate_product,
     delete_product,
 )
-
-from apps.catalogue.services.product_image_service import (
-    create_product_image,
-    delete_product_image,
-    set_primary_product_image,
-    update_product_image,
-)
-
 from apps.catalogue.services.variant_service import (
     create_product_variant,
     validate_variant_combination,
@@ -30,7 +27,6 @@ from .models import (
     ProductOptionValue,
     ProductVariant,
 )
-
 
 
 @admin.register(Category)
@@ -72,7 +68,6 @@ class CategoryAdmin(admin.ModelAdmin):
     autocomplete_fields = ("parent",)
 
 
-
 class ProductImageInlineFormSet(BaseInlineFormSet):
     """Route new inline image uploads through the image service."""
 
@@ -97,11 +92,7 @@ class ProductImageInlineFormSet(BaseInlineFormSet):
         if not commit:
             return form.save(commit=False)
 
-        image = (
-            form.cleaned_data["image"]
-            if "image" in form.changed_data
-            else None
-        )
+        image = form.cleaned_data["image"] if "image" in form.changed_data else None
 
         updated_image = update_product_image(
             product_image=instance,
@@ -113,7 +104,7 @@ class ProductImageInlineFormSet(BaseInlineFormSet):
         )
 
         return updated_image
-    
+
     def clean(self):
         """
         Ensure active products retain at least one image
@@ -328,7 +319,6 @@ class ProductOptionAssignmentAdmin(admin.ModelAdmin):
     filter_horizontal = ("values",)
 
 
-
 class ProductVariantAdminForm(forms.ModelForm):
     """Form for creating and updating product variants."""
 
@@ -360,11 +350,11 @@ class ProductVariantAdminForm(forms.ModelForm):
 
         # Existing variant combinations cannot be changed.
         if self.instance and not self.instance._state.adding:
-            self.fields["option_values"].initial = (
-                self.instance.option_values.values_list(
-                    "option_value_id",
-                    flat=True,
-                )
+            self.fields[
+                "option_values"
+            ].initial = self.instance.option_values.values_list(
+                "option_value_id",
+                flat=True,
             )
             self.fields["option_values"].disabled = True
             self.fields["product"].disabled = True
@@ -387,7 +377,6 @@ class ProductVariantAdminForm(forms.ModelForm):
             )
 
         return cleaned_data
-
 
 
 @admin.register(ProductVariant)
@@ -426,13 +415,10 @@ class ProductVariantAdmin(admin.ModelAdmin):
     @admin.display(description="Options")
     def display_options(self, obj):
         """Display the selected option values for a variant."""
-        values = obj.option_values.select_related(
-            "option_value__option"
-        )
+        values = obj.option_values.select_related("option_value__option")
 
         return ", ".join(
-            f"{item.option_value.option.name}: "
-            f"{item.option_value.value}"
+            f"{item.option_value.option.name}: {item.option_value.value}"
             for item in values
         )
 
@@ -469,7 +455,6 @@ class ProductVariantAdmin(admin.ModelAdmin):
         obj.updated_at = created_variant.updated_at
 
 
-
 class ProductImageAdminForm(forms.ModelForm):
     """Validate product images before they are saved."""
 
@@ -499,14 +484,9 @@ class ProductImageAdminForm(forms.ModelForm):
         variant = cleaned_data.get("variant")
 
         # A variant must belong to the selected product.
-        if (
-            product
-            and variant
-            and variant.product_id != product.pk
-        ):
+        if product and variant and variant.product_id != product.pk:
             raise forms.ValidationError(
-                "The selected variant must belong "
-                "to the selected product."
+                "The selected variant must belong to the selected product."
             )
 
         return cleaned_data
@@ -565,11 +545,7 @@ class ProductImageAdmin(admin.ModelAdmin):
 
             return
 
-        image = (
-            form.cleaned_data["image"]
-            if "image" in form.changed_data
-            else None
-        )
+        image = form.cleaned_data["image"] if "image" in form.changed_data else None
 
         updated_image = update_product_image(
             product_image=obj,

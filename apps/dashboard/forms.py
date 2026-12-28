@@ -7,10 +7,10 @@ services. Delivery forms validate courier and destination records.
 from decimal import Decimal
 
 from django import forms
-from django.utils.text import slugify
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.utils.text import slugify
 
 from apps.catalogue.models import (
     Product,
@@ -185,9 +185,7 @@ class CourierDestinationForm(forms.ModelForm):
             "estimated_delivery_days": forms.NumberInput(
                 attrs={"class": "input", "min": "0"}
             ),
-            "display_order": forms.NumberInput(
-                attrs={"class": "input", "min": "0"}
-            ),
+            "display_order": forms.NumberInput(attrs={"class": "input", "min": "0"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -223,9 +221,7 @@ class NewOptionForm(forms.Form):
 
     name = forms.CharField(
         max_length=100,
-        widget=forms.TextInput(
-            attrs={"class": "input", "placeholder": "e.g. Size"}
-        ),
+        widget=forms.TextInput(attrs={"class": "input", "placeholder": "e.g. Size"}),
     )
 
     values = forms.CharField(
@@ -286,8 +282,7 @@ class NewOptionValueForm(forms.Form):
         existing = set()
         if option is not None:
             existing = {
-                value.lower()
-                for value in option.values.values_list("value", flat=True)
+                value.lower() for value in option.values.values_list("value", flat=True)
             }
 
         values = []
@@ -361,11 +356,15 @@ class StaffAccountForm(forms.ModelForm):
     )
     password1 = forms.CharField(
         label="Temporary password",
-        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+        widget=forms.PasswordInput(
+            attrs={"class": "input", "autocomplete": "new-password"}
+        ),
     )
     password2 = forms.CharField(
         label="Confirm temporary password",
-        widget=forms.PasswordInput(attrs={"class": "input", "autocomplete": "new-password"}),
+        widget=forms.PasswordInput(
+            attrs={"class": "input", "autocomplete": "new-password"}
+        ),
     )
     manage_orders = forms.BooleanField(required=False, initial=True)
     manage_products = forms.BooleanField(required=False)
@@ -414,22 +413,28 @@ class StaffAccountForm(forms.ModelForm):
             permissions = []
             permission_names = []
             if self.cleaned_data["manage_orders"]:
-                permission_names.extend([
-                    ("orders", "view_order"),
-                    ("orders", "change_order"),
-                ])
+                permission_names.extend(
+                    [
+                        ("orders", "view_order"),
+                        ("orders", "change_order"),
+                    ]
+                )
             if self.cleaned_data["manage_products"]:
-                permission_names.extend([
-                    ("catalogue", "view_product"),
-                    ("catalogue", "add_product"),
-                    ("catalogue", "change_product"),
-                    ("catalogue", "delete_product"),
-                ])
+                permission_names.extend(
+                    [
+                        ("catalogue", "view_product"),
+                        ("catalogue", "add_product"),
+                        ("catalogue", "change_product"),
+                        ("catalogue", "delete_product"),
+                    ]
+                )
             if self.cleaned_data["view_customers"]:
-                permission_names.extend([
-                    ("accounts", "view_user"),
-                    ("customers", "view_customerprofile"),
-                ])
+                permission_names.extend(
+                    [
+                        ("accounts", "view_user"),
+                        ("customers", "view_customerprofile"),
+                    ]
+                )
             if self.cleaned_data["view_analytics"]:
                 permission_names.append(("orders", "view_order"))
 

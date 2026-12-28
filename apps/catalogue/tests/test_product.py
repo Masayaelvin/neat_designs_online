@@ -1,5 +1,5 @@
-
 import uuid
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -18,7 +18,6 @@ from apps.catalogue.services.category_service import (
     validate_product_categories,
 )
 from apps.catalogue.services.variant_service import create_product_variant
-from decimal import Decimal
 
 
 class ProductCategoryServiceTests(TestCase):
@@ -61,10 +60,12 @@ class ProductCategoryServiceTests(TestCase):
         )
 
     def test_allows_multiple_leaf_categories_under_same_branch(self):
-        categories = validate_product_categories([
-            self.men_tshirts,
-            self.men_oversized,
-        ])
+        categories = validate_product_categories(
+            [
+                self.men_tshirts,
+                self.men_oversized,
+            ]
+        )
 
         self.assertEqual(
             {category.pk for category in categories},
@@ -73,17 +74,21 @@ class ProductCategoryServiceTests(TestCase):
 
     def test_rejects_categories_from_different_branches(self):
         with self.assertRaises(ValidationError):
-            validate_product_categories([
-                self.men_tshirts,
-                self.women_dresses,
-            ])
+            validate_product_categories(
+                [
+                    self.men_tshirts,
+                    self.women_dresses,
+                ]
+            )
 
     def test_rejects_parent_and_child_assignment(self):
         with self.assertRaises(ValidationError):
-            validate_product_categories([
-                self.men_clothing,
-                self.men_tshirts,
-            ])
+            validate_product_categories(
+                [
+                    self.men_clothing,
+                    self.men_tshirts,
+                ]
+            )
 
     def test_rejects_inactive_category(self):
         self.men_tshirts.is_active = False
@@ -139,7 +144,7 @@ class ProductVariantServiceTests(TestCase):
         # Create a product with a base price.
         self.product = Product.objects.create(
             name="Classic Cotton T-Shirt",
-            base_price= Decimal("1500.00"),
+            base_price=Decimal("1500.00"),
         )
 
         # Create reusable product options.
@@ -373,7 +378,7 @@ class ProductVariantServiceTests(TestCase):
                 self.colour_black,
                 self.size_s,
             ],
-            price_override= Decimal("1800.00"),
+            price_override=Decimal("1800.00"),
         )
 
         self.assertEqual(

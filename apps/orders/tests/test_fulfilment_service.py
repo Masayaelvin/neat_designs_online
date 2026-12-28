@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -15,7 +14,6 @@ from apps.orders.services import create_order_from_cart
 from apps.orders.services.fulfilment_service import (
     transition_order_status,
 )
-
 
 User = get_user_model()
 
@@ -135,9 +133,7 @@ class OrderFulfilmentServiceTests(TestCase):
                 target_status=OrderStatus.PROCESSING,
             )
 
-    @patch(
-        "apps.orders.services.fulfilment_service.notify_fulfilment_status"
-    )
+    @patch("apps.orders.services.fulfilment_service.notify_fulfilment_status")
     def test_notification_runs_after_processing_commit(self, mock_notify):
         self.order.status = OrderStatus.PAID
         self.order.save(update_fields=["status"])
@@ -151,9 +147,7 @@ class OrderFulfilmentServiceTests(TestCase):
         mock_notify.assert_called_once()
         self.assertEqual(updated.status, OrderStatus.PROCESSING)
 
-    @patch(
-        "apps.orders.services.fulfilment_service.notify_fulfilment_status"
-    )
+    @patch("apps.orders.services.fulfilment_service.notify_fulfilment_status")
     def test_notification_is_not_registered_when_transition_is_invalid(
         self,
         mock_notify,

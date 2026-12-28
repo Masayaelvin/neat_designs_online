@@ -1,21 +1,20 @@
-from decimal import Decimal
-from datetime import timedelta
-from unittest.mock import patch
 import json
+from datetime import timedelta
+from decimal import Decimal
+from unittest.mock import patch
 
-from django.utils import timezone
-from django.urls import reverse
-from django.test import Client
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.cart.models import Cart, CartItem
 from apps.catalogue.models import Product, ProductVariant
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.orders.choices import OrderStatus
-from apps.orders.models import Payment
 from apps.orders.payment_choices import PaymentMethod, PaymentStatus
+from apps.orders.providers.daraja_provider import DarajaError
 from apps.orders.services import create_order_from_cart
 from apps.orders.services.daraja_service import (
     DARAJA_QUERY_MAX_ATTEMPTS,
@@ -26,7 +25,6 @@ from apps.orders.services.daraja_service import (
     process_daraja_callback,
 )
 from apps.orders.services.payment_service import initiate_payment
-from apps.orders.providers.daraja_provider import DarajaError
 
 User = get_user_model()
 
@@ -161,9 +159,7 @@ class DarajaCallbackReconciliationTests(TestCase):
 
         metadata = dict(self.payment.provider_metadata or {})
         control = dict(metadata["daraja_query_control"])
-        control["lease_until"] = (
-            timezone.now() - timedelta(seconds=1)
-        ).isoformat()
+        control["lease_until"] = (timezone.now() - timedelta(seconds=1)).isoformat()
         control["next_allowed_at"] = None
         metadata["daraja_query_control"] = control
         self.payment.provider_metadata = metadata
@@ -203,9 +199,7 @@ class DarajaCallbackReconciliationTests(TestCase):
         claim = _claim_daraja_query(self.payment.pk)
         token = claim["token"]
         self.assertEqual(
-            _clear_daraja_query_lease(
-                self.payment.pk, token, "test_final"
-            ),
+            _clear_daraja_query_lease(self.payment.pk, token, "test_final"),
             "finalized",
         )
         self.payment.refresh_from_db()
@@ -221,18 +215,14 @@ class DarajaCallbackReconciliationTests(TestCase):
         metadata = dict(self.payment.provider_metadata or {})
         control = dict(metadata["daraja_query_control"])
         control["lease_token"] = "newer-token"
-        control["lease_until"] = (
-            timezone.now() + timedelta(seconds=60)
-        ).isoformat()
+        control["lease_until"] = (timezone.now() + timedelta(seconds=60)).isoformat()
         control["state"] = "querying"
         metadata["daraja_query_control"] = control
         self.payment.provider_metadata = metadata
         self.payment.save(update_fields=["provider_metadata"])
 
         self.assertEqual(
-            _defer_daraja_query(
-                self.payment.pk, old_token, "stale_defer"
-            ),
+            _defer_daraja_query(self.payment.pk, old_token, "stale_defer"),
             "ownership_lost",
         )
         self.payment.refresh_from_db()
@@ -241,9 +231,7 @@ class DarajaCallbackReconciliationTests(TestCase):
         self.assertEqual(control["state"], "querying")
 
         self.assertEqual(
-            _clear_daraja_query_lease(
-                self.payment.pk, old_token, "stale_final"
-            ),
+            _clear_daraja_query_lease(self.payment.pk, old_token, "stale_final"),
             "ownership_lost",
         )
         self.payment.refresh_from_db()
@@ -291,18 +279,14 @@ class DarajaCallbackReconciliationTests(TestCase):
 
         mock_query.side_effect = become_stale
 
-        result = process_daraja_callback(
-            self.callback_payload(result_code=1032)
-        )
+        result = process_daraja_callback(self.callback_payload(result_code=1032))
 
         self.assertEqual(result, "pending")
         self.payment.refresh_from_db()
         self.assertEqual(self.payment.status, PaymentStatus.PROCESSING)
 
     @patch("apps.orders.services.daraja_service.query_stk_push")
-    def test_duplicate_callback_during_active_lease_does_not_query(
-        self, mock_query
-    ):
+    def test_duplicate_callback_during_active_lease_does_not_query(self, mock_query):
         now = timezone.now()
         self.set_query_control(
             attempts=1,
@@ -316,9 +300,7 @@ class DarajaCallbackReconciliationTests(TestCase):
         mock_query.assert_not_called()
 
     @patch("apps.orders.services.daraja_service.query_stk_push")
-    def test_invalid_query_control_timestamps_do_not_crash_claim(
-        self, mock_query
-    ):
+    def test_invalid_query_control_timestamps_do_not_crash_claim(self, mock_query):
         self.set_query_control(
             attempts=0,
             state="waiting",
@@ -337,19 +319,16 @@ class DarajaCallbackReconciliationTests(TestCase):
         self, mock_query
     ):
         current_timezone = timezone.get_current_timezone()
-        naive_future = (
-            timezone.now().astimezone(current_timezone).replace(tzinfo=None)
-            + timedelta(seconds=60)
-        )
+        naive_future = timezone.now().astimezone(current_timezone).replace(
+            tzinfo=None
+        ) + timedelta(seconds=60)
         self.set_query_control(
             attempts=1,
             state="querying",
             lease_until=naive_future.isoformat(),
         )
 
-        parsed = _parse_daraja_query_timestamp(
-            naive_future.isoformat()
-        )
+        parsed = _parse_daraja_query_timestamp(naive_future.isoformat())
 
         self.assertFalse(timezone.is_naive(parsed))
         result = process_daraja_callback(self.callback_payload())
@@ -357,9 +336,7 @@ class DarajaCallbackReconciliationTests(TestCase):
         mock_query.assert_not_called()
 
     @patch("apps.orders.services.daraja_service.query_stk_push")
-    def test_query_error_defers_duplicate_and_records_cooldown(
-        self, mock_query
-    ):
+    def test_query_error_defers_duplicate_and_records_cooldown(self, mock_query):
         mock_query.side_effect = DarajaError("Temporary Daraja error")
 
         first = process_daraja_callback(self.callback_payload())
@@ -405,9 +382,7 @@ class DarajaCallbackReconciliationTests(TestCase):
         mock_query.assert_not_called()
 
     @patch("apps.orders.services.daraja_service.query_stk_push")
-    def test_final_query_state_is_ignored_without_another_claim(
-        self, mock_query
-    ):
+    def test_final_query_state_is_ignored_without_another_claim(self, mock_query):
         self.set_query_control(
             attempts=1,
             state="final",
@@ -436,9 +411,7 @@ class DarajaCallbackReconciliationTests(TestCase):
         mock_query.assert_not_called()
 
     @patch("apps.orders.services.daraja_service.query_stk_push")
-    def test_non_dictionary_query_response_applies_cooldown(
-        self, mock_query
-    ):
+    def test_non_dictionary_query_response_applies_cooldown(self, mock_query):
         mock_query.return_value = "not a dictionary"
 
         result = process_daraja_callback(self.callback_payload())
@@ -450,9 +423,7 @@ class DarajaCallbackReconciliationTests(TestCase):
         self.assertIsNotNone(control["next_allowed_at"])
 
     @patch("apps.orders.services.daraja_service.query_stk_push")
-    def test_expired_lease_is_reclaimed_without_resetting_attempts(
-        self, mock_query
-    ):
+    def test_expired_lease_is_reclaimed_without_resetting_attempts(self, mock_query):
         now = timezone.now()
         self.set_query_control(
             attempts=1,
@@ -535,9 +506,7 @@ class DarajaCallbackReconciliationTests(TestCase):
             "result_description": "Request cancelled by user",
         }
 
-        result = process_daraja_callback(
-            self.callback_payload(result_code=1032)
-        )
+        result = process_daraja_callback(self.callback_payload(result_code=1032))
 
         self.assertEqual(result, "failed")
 
@@ -555,9 +524,7 @@ class DarajaCallbackReconciliationTests(TestCase):
             "result_code": 1032,
         }
 
-        result = process_daraja_callback(
-            self.callback_payload(result_code=0)
-        )
+        result = process_daraja_callback(self.callback_payload(result_code=0))
 
         self.assertEqual(result, "manual_review")
 
@@ -572,9 +539,7 @@ class DarajaCallbackReconciliationTests(TestCase):
     def test_amount_mismatch_requires_manual_review(self, mock_query):
         mock_query.return_value = self.successful_query_result()
 
-        result = process_daraja_callback(
-            self.callback_payload(amount=Decimal("1.00"))
-        )
+        result = process_daraja_callback(self.callback_payload(amount=Decimal("1.00")))
 
         self.assertEqual(result, "manual_review")
 
@@ -592,9 +557,7 @@ class DarajaCallbackReconciliationTests(TestCase):
     def test_phone_mismatch_requires_manual_review(self, mock_query):
         mock_query.return_value = self.successful_query_result()
 
-        result = process_daraja_callback(
-            self.callback_payload(phone="254700000000")
-        )
+        result = process_daraja_callback(self.callback_payload(phone="254700000000"))
 
         self.assertEqual(result, "manual_review")
 
@@ -630,9 +593,7 @@ class DarajaCallbackReconciliationTests(TestCase):
 
     @patch("apps.orders.services.daraja_service.query_stk_push")
     def test_mismatched_callback_merchant_id_is_rejected(self, mock_query):
-        payload = self.callback_payload(
-            merchant_request_id="WRONG-MERCHANT-ID"
-        )
+        payload = self.callback_payload(merchant_request_id="WRONG-MERCHANT-ID")
 
         result = process_daraja_callback(payload)
 

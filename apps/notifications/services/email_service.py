@@ -1,4 +1,3 @@
-
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 
@@ -17,11 +16,7 @@ def send_email(
 
     The configured backend determines the actual delivery provider.
     """
-    recipients = [
-        recipient
-        for recipient in recipients
-        if recipient
-    ]
+    recipients = [recipient for recipient in recipients if recipient]
 
     if not recipients:
         raise ValueError("At least one email recipient is required.")

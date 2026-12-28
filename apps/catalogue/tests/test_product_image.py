@@ -1,29 +1,21 @@
-
 import tempfile
 import uuid
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image as PILImage
-
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from PIL import Image as PILImage
 
 from apps.catalogue.models import Product, ProductImage
-from apps.catalogue.services.product_service import (
-    activate_product,
-    delete_product,
-)
-from apps.catalogue.services.product_image_service import (
-    create_product_image,
-    delete_product_image,
-)
-
 from apps.catalogue.services.product_image_service import (
     create_product_image,
     delete_product_image,
     update_product_image,
+)
+from apps.catalogue.services.product_service import (
+    delete_product,
 )
 
 
@@ -34,9 +26,7 @@ class ProductImageServiceTests(TestCase):
         """Prepare temporary media storage and a test product."""
         self.media_directory = tempfile.TemporaryDirectory()
 
-        self.media_settings = override_settings(
-            MEDIA_ROOT=self.media_directory.name
-        )
+        self.media_settings = override_settings(MEDIA_ROOT=self.media_directory.name)
         self.media_settings.enable()
 
         self.product = Product.objects.create(
@@ -90,9 +80,7 @@ class ProductImageServiceTests(TestCase):
             self.create_product_image()
 
         self.assertEqual(
-            ProductImage.objects.filter(
-                product=self.product
-            ).count(),
+            ProductImage.objects.filter(product=self.product).count(),
             5,
         )
 
@@ -107,11 +95,7 @@ class ProductImageServiceTests(TestCase):
         secondary_image.refresh_from_db()
 
         self.assertTrue(secondary_image.is_primary)
-        self.assertFalse(
-            ProductImage.objects.filter(
-                pk=primary_image.pk
-            ).exists()
-        )
+        self.assertFalse(ProductImage.objects.filter(pk=primary_image.pk).exists())
 
     def test_active_product_cannot_lose_its_last_image(self):
         """An active product must retain at least one image."""
@@ -124,9 +108,7 @@ class ProductImageServiceTests(TestCase):
         with self.assertRaises(ValidationError):
             delete_product_image(product_image=image)
 
-        self.assertTrue(
-            ProductImage.objects.filter(pk=image.pk).exists()
-        )
+        self.assertTrue(ProductImage.objects.filter(pk=image.pk).exists())
         self.assertTrue(Path(image_path).exists())
 
     def test_draft_product_can_lose_its_last_image(self):
@@ -137,9 +119,7 @@ class ProductImageServiceTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             delete_product_image(product_image=image)
 
-        self.assertFalse(
-            ProductImage.objects.filter(pk=image.pk).exists()
-        )
+        self.assertFalse(ProductImage.objects.filter(pk=image.pk).exists())
         self.assertFalse(Path(image_path).exists())
 
     def test_image_file_is_deleted_after_successful_deletion(self):
@@ -162,14 +142,8 @@ class ProductImageServiceTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             delete_product(product=self.product)
 
-        self.assertFalse(
-            Product.objects.filter(pk=product_id).exists()
-        )
-        self.assertFalse(
-            ProductImage.objects.filter(
-                product_id=product_id
-            ).exists()
-        )
+        self.assertFalse(Product.objects.filter(pk=product_id).exists())
+        self.assertFalse(ProductImage.objects.filter(product_id=product_id).exists())
 
     def test_deleting_product_removes_physical_image_files(self):
         """Product deletion removes image files after commit."""

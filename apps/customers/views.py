@@ -1,20 +1,20 @@
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, redirect, render
+from allauth.account.adapter import get_adapter
 from allauth.account.models import EmailAddress
+from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.sessions.models import Session
-from django.utils import timezone
-from django.views.decorators.http import require_POST
-from django.db.models import Prefetch
 from django.db import transaction
+from django.db.models import Prefetch
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from allauth.account.adapter import get_adapter
-from apps.orders.models import Order, Payment
+from django.views.decorators.http import require_POST
 
 from apps.accounts.models import UserSession
+from apps.orders.models import Order, Payment
 
 from .customer_forms import AddressForm, PersonalDetailsForm
 from .models import Address, CustomerProfile
@@ -156,6 +156,7 @@ def address_set_default(request, address_id):
 
     return redirect("customers:address_list")
 
+
 @login_required
 def dashboard(request):
     profile = get_object_or_404(
@@ -163,9 +164,7 @@ def dashboard(request):
         user=request.user,
     )
 
-    default_address = profile.addresses.filter(
-        is_default=True
-    ).first()
+    default_address = profile.addresses.filter(is_default=True).first()
 
     return render(
         request,
@@ -175,6 +174,7 @@ def dashboard(request):
             "default_address": default_address,
         },
     )
+
 
 # personal details view
 @login_required
@@ -211,6 +211,7 @@ def profile(request):
         },
     )
 
+
 @login_required
 def security(request):
     if request.method == "POST":
@@ -240,17 +241,13 @@ def security(request):
 
             current_session_key = request.session.session_key
 
-            other_session_keys = UserSession.objects.filter(
-                user=user
-            ).exclude(
-                session__session_key=current_session_key
-            ).values_list(
-                "session__session_key", flat=True
+            other_session_keys = (
+                UserSession.objects.filter(user=user)
+                .exclude(session__session_key=current_session_key)
+                .values_list("session__session_key", flat=True)
             )
 
-            Session.objects.filter(
-                session_key__in=other_session_keys
-            ).delete()
+            Session.objects.filter(session_key__in=other_session_keys).delete()
 
             update_session_auth_hash(request, user)
 
@@ -271,6 +268,7 @@ def security(request):
             "email_verified": email_verified,
         },
     )
+
 
 @login_required
 def active_sessions(request):
@@ -352,26 +350,29 @@ def revoke_other_sessions(request):
 
     return redirect("customers:active_sessions")
 
+
 @login_required
 def order_history(request):
     """Display orders belonging to the authenticated customer."""
 
-    orders = Order.objects.filter(
-        customer=request.user,
-    ).prefetch_related(
-        "items",
-        Prefetch(
-            "payments",
-            queryset=Payment.objects.order_by("-created_at"),
-            to_attr="account_payments",
-        ),
-    ).order_by("-created_at")
+    orders = (
+        Order.objects.filter(
+            customer=request.user,
+        )
+        .prefetch_related(
+            "items",
+            Prefetch(
+                "payments",
+                queryset=Payment.objects.order_by("-created_at"),
+                to_attr="account_payments",
+            ),
+        )
+        .order_by("-created_at")
+    )
 
     for order in orders:
         order.latest_payment = (
-            order.account_payments[0]
-            if order.account_payments
-            else None
+            order.account_payments[0] if order.account_payments else None
         )
 
     return render(
@@ -398,11 +399,7 @@ def order_detail(request, order_id):
         customer=request.user,
     )
 
-    order.latest_payment = (
-        order.account_payments[0]
-        if order.account_payments
-        else None
-    )
+    order.latest_payment = order.account_payments[0] if order.account_payments else None
 
     return render(
         request,
@@ -413,6 +410,7 @@ def order_detail(request, order_id):
         },
     )
 
+
 # placeholder view for future account pages
 @login_required
 def account_placeholder(request, page_title):
@@ -421,4 +419,3 @@ def account_placeholder(request, page_title):
         "coming_soon.html",
         {"page_title": page_title},
     )
-

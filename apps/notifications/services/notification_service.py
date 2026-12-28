@@ -1,11 +1,10 @@
-
 import logging
 
 from apps.notifications.services.order_email_service import (
-    send_order_confirmation_email,
-    send_order_cancelled_email,
-    send_order_expired_email,
     send_fulfilment_email,
+    send_order_cancelled_email,
+    send_order_confirmation_email,
+    send_order_expired_email,
 )
 
 logger = logging.getLogger(__name__)

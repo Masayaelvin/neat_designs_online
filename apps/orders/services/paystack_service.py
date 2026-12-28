@@ -3,20 +3,17 @@ import logging
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
-from apps.orders.payment_choices import PaymentMethod, PaymentStatus
+from apps.orders.models import Payment
+from apps.orders.payment_choices import PaymentMethod
 from apps.orders.providers.paystack_provider import (
     PaystackError,
     initialize_transaction,
     verify_transaction,
 )
-from apps.orders.services.payment_service import initiate_payment
-
-from apps.orders.models import Payment
 from apps.orders.services.payment_service import (
     initiate_payment,
     process_verified_payment,
 )
-
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +30,7 @@ def start_card_payment(*, order_id, user, request):
         method=PaymentMethod.CARD,
     )
 
-    callback_url = request.build_absolute_uri(
-        reverse("orders:paystack_callback")
-    )
+    callback_url = request.build_absolute_uri(reverse("orders:paystack_callback"))
 
     try:
         transaction_data = initialize_transaction(
@@ -79,7 +74,6 @@ def _validate_verified_transaction(payment, data):
         raise ValidationError("Payment amount does not match the order.")
 
 
-
 def verify_and_process_payment(*, reference):
     """
     Verify a Paystack transaction and delegate payment completion
@@ -90,9 +84,7 @@ def verify_and_process_payment(*, reference):
             provider_reference=reference,
         )
     except Payment.DoesNotExist as exc:
-        raise ValidationError(
-            "Payment reference was not found."
-        ) from exc
+        raise ValidationError("Payment reference was not found.") from exc
 
     verified_data = verify_transaction(reference=reference)
     _validate_verified_transaction(payment, verified_data)

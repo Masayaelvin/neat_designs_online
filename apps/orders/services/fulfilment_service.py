@@ -1,13 +1,11 @@
-
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.orders.choices import OrderStatus
-from apps.orders.models import Order
 from apps.notifications.services.notification_service import (
     notify_fulfilment_status,
 )
-
+from apps.orders.choices import OrderStatus
+from apps.orders.models import Order
 
 ALLOWED_TRANSITIONS = {
     OrderStatus.PAID: OrderStatus.PROCESSING,

@@ -1,3 +1,5 @@
+from functools import partial
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
@@ -5,7 +7,6 @@ from apps.catalogue.models import Product, ProductImage, ProductVariant
 from apps.catalogue.services.image_processing_service import (
     generate_image_derivatives,
 )
-
 
 MAX_PRODUCT_IMAGES = 5
 
@@ -27,9 +28,7 @@ def create_product_image(
     are generated during upload and stored separately.
     """
     if not product.pk:
-        raise ValidationError(
-            "Save the product before uploading images."
-        )
+        raise ValidationError("Save the product before uploading images.")
 
     # Validate and process the uploaded file before locking the product.
     derivatives = generate_image_derivatives(image)
@@ -38,18 +37,13 @@ def create_product_image(
     product = Product.objects.select_for_update().get(pk=product.pk)
 
     if variant is not None and variant.product_id != product.pk:
-        raise ValidationError(
-            "The selected variant does not belong to this product."
-        )
+        raise ValidationError("The selected variant does not belong to this product.")
 
-    image_count = ProductImage.objects.filter(
-        product=product
-    ).count()
+    image_count = ProductImage.objects.filter(product=product).count()
 
     if image_count >= MAX_PRODUCT_IMAGES:
         raise ValidationError(
-            f"A product cannot have more than "
-            f"{MAX_PRODUCT_IMAGES} images."
+            f"A product cannot have more than {MAX_PRODUCT_IMAGES} images."
         )
 
     has_primary_image = ProductImage.objects.filter(
@@ -118,14 +112,10 @@ def update_product_image(
     derivatives and remove superseded files after the transaction commits.
     """
     if not product_image.pk:
-        raise ValidationError(
-            "Save the product image before updating it."
-        )
+        raise ValidationError("Save the product image before updating it.")
 
     # Lock the product to serialize image updates.
-    product = Product.objects.select_for_update().get(
-        pk=product_image.product_id
-    )
+    product = Product.objects.select_for_update().get(pk=product_image.product_id)
 
     product_image = ProductImage.objects.select_for_update().get(
         pk=product_image.pk,
@@ -133,9 +123,7 @@ def update_product_image(
     )
 
     if variant is not None and variant.product_id != product.pk:
-        raise ValidationError(
-            "The selected variant does not belong to this product."
-        )
+        raise ValidationError("The selected variant does not belong to this product.")
 
     old_files = []
 
@@ -145,9 +133,7 @@ def update_product_image(
         product_image.thumbnail_image,
     ):
         if image_field.name:
-            old_files.append(
-                (image_field.storage, image_field.name)
-            )
+            old_files.append((image_field.storage, image_field.name))
 
     new_files = []
 
@@ -216,18 +202,11 @@ def update_product_image(
         ).update(is_primary=False)
 
     # Remove superseded files only after a successful commit.
-    new_file_names = {
-        file_name
-        for _, file_name in new_files
-    }
+    new_file_names = {file_name for _, file_name in new_files}
 
     for storage, file_name in old_files:
         if file_name not in new_file_names:
-            transaction.on_commit(
-                lambda storage=storage, file_name=file_name: (
-                    storage.delete(file_name)
-                )
-            )
+            transaction.on_commit(partial(storage.delete, file_name))
 
     return product_image
 
@@ -243,14 +222,10 @@ def set_primary_product_image(
     Only one image per product can be primary.
     """
     if not product_image.pk:
-        raise ValidationError(
-            "Save the image before setting it as primary."
-        )
+        raise ValidationError("Save the image before setting it as primary.")
 
     # Lock the parent product to serialize primary-image changes.
-    Product.objects.select_for_update().get(
-        pk=product_image.product_id
-    )
+    Product.objects.select_for_update().get(pk=product_image.product_id)
 
     # Clear the previous primary image.
     ProductImage.objects.filter(
@@ -281,38 +256,31 @@ def delete_product_image(*, product_image: ProductImage) -> None:
     successfully commits.
     """
     if not product_image.pk:
-        raise ValidationError(
-            "Save the image before attempting to delete it."
-        )
+        raise ValidationError("Save the image before attempting to delete it.")
 
     # Lock the product so image creation, deletion and activation
     # operations cannot conflict with one another.
-    product = Product.objects.select_for_update().get(
-        pk=product_image.product_id
-    )
+    product = Product.objects.select_for_update().get(pk=product_image.product_id)
 
     # Retrieve the image again inside the transaction.
-    image = ProductImage.objects.select_for_update().filter(
-        pk=product_image.pk,
-        product=product,
-    ).first()
+    image = (
+        ProductImage.objects.select_for_update()
+        .filter(
+            pk=product_image.pk,
+            product=product,
+        )
+        .first()
+    )
 
     if image is None:
-        raise ValidationError(
-            "The selected product image does not exist."
-        )
+        raise ValidationError("The selected product image does not exist.")
 
     images = ProductImage.objects.filter(product=product)
     image_count = images.count()
 
     # An active product must always retain at least one image.
-    if (
-        product.status == Product.Status.ACTIVE
-        and image_count <= 1
-    ):
-        raise ValidationError(
-            "An active product must have at least one image."
-        )
+    if product.status == Product.Status.ACTIVE and image_count <= 1:
+        raise ValidationError("An active product must have at least one image.")
 
     was_primary = image.is_primary
 
@@ -325,9 +293,7 @@ def delete_product_image(*, product_image: ProductImage) -> None:
         image.thumbnail_image,
     ):
         if image_field.name:
-            image_files.append(
-                (image_field.storage, image_field.name)
-            )
+            image_files.append((image_field.storage, image_field.name))
 
     # Delete the image record.
     image.delete()
@@ -347,8 +313,4 @@ def delete_product_image(*, product_image: ProductImage) -> None:
     # Delete the physical file only after the transaction commits.
     # Delete all physical image files only after the transaction commits.
     for storage, file_name in image_files:
-        transaction.on_commit(
-            lambda storage=storage, file_name=file_name: (
-                storage.delete(file_name)
-            )
-        )
+        transaction.on_commit(partial(storage.delete, file_name))

@@ -1,4 +1,3 @@
-
 from django.apps import AppConfig
 
 
@@ -8,4 +7,4 @@ class CartConfig(AppConfig):
     label = "cart"
 
     def ready(self):
-        import apps.cart.signals
+        import apps.cart.signals  # noqa: F401

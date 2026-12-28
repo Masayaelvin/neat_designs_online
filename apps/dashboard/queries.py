@@ -4,7 +4,6 @@ from django.db.models import Count, Max, Prefetch, Q, Sum
 
 from apps.catalogue.models import Product, ProductImage, ProductVariant
 from apps.customers.models import CustomerProfile
-from apps.orders.choices import OrderStatus
 from apps.orders.models import Order, OrderItem, Payment
 
 from .services import ATTENTION_STATUSES, REVENUE_STATUSES, ZERO
@@ -27,7 +26,10 @@ def order_queryset():
 
 def order_counts():
     """Order totals keyed by status, plus a grand total."""
-    counts = {row["status"]: row["n"] for row in Order.objects.values("status").annotate(n=Count("id"))}
+    counts = {
+        row["status"]: row["n"]
+        for row in Order.objects.values("status").annotate(n=Count("id"))
+    }
     counts["all"] = sum(counts.values())
     counts["attention"] = sum(counts.get(s, 0) for s in ATTENTION_STATUSES)
     return counts

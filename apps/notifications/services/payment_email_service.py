@@ -2,7 +2,6 @@ from django.template.loader import render_to_string
 
 from apps.notifications.services.email_service import send_email
 
-
 PAYMENT_NOTIFICATIONS_ENABLED = False
 
 

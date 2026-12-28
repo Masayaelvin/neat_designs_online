@@ -1,9 +1,9 @@
-
 import uuid
 
 from django.contrib.auth.models import AbstractUser
-from django.db import models
 from django.contrib.sessions.models import Session
+from django.db import models
+
 from .managers import UserManager
 
 
@@ -14,17 +14,17 @@ class User(AbstractUser):
         editable=False,
     )
 
-    username = None
+    username = None  # type: ignore[assignment]
     email = models.EmailField(unique=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
 
-    objects = UserManager()
+    objects = UserManager()  # type: ignore[misc, assignment]
 
     def __str__(self):
         return self.email
-    
+
 
 class UserSession(models.Model):
     user = models.ForeignKey(

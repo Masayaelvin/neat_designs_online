@@ -1,10 +1,8 @@
-
 import uuid
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db import transaction
 
 
 def product_image_upload_path(instance, filename):
@@ -16,17 +14,12 @@ def product_image_upload_path(instance, filename):
     """
     extension = Path(filename).suffix.lower()
 
-    return (
-        f"products/{instance.product_id}/"
-        f"{uuid.uuid4().hex}{extension}"
-    )
+    return f"products/{instance.product_id}/{uuid.uuid4().hex}{extension}"
+
 
 def product_image_derivative_upload_path(instance, filename):
     """Generate a unique storage path for image derivatives."""
-    return (
-        f"products/{instance.product_id}/derivatives/"
-        f"{instance.pk}/{filename}"
-    )
+    return f"products/{instance.product_id}/derivatives/{instance.pk}/{filename}"
 
 
 class ProductImage(models.Model):
@@ -100,14 +93,16 @@ class ProductImage(models.Model):
         if (
             self.variant_id
             and self.product_id
+            and self.variant is not None
             and self.variant.product_id != self.product_id
         ):
-            raise ValidationError({
-                "variant": (
-                    "The selected variant must belong "
-                    "to the selected product."
-                )
-            })
+            raise ValidationError(
+                {
+                    "variant": (
+                        "The selected variant must belong to the selected product."
+                    )
+                }
+            )
 
     def __str__(self):
         return f"Image for {self.product.name}"

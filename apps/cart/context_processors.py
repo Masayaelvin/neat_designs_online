@@ -1,4 +1,3 @@
-
 from django.db.models import Sum
 
 from apps.cart.models import CartItem
@@ -13,11 +12,14 @@ def cart_summary(request):
     availability attention.
     """
     if request.user.is_authenticated:
-        quantity = CartItem.objects.filter(
-            cart__user=request.user,
-        ).aggregate(
-            total=Sum("quantity"),
-        )["total"] or 0
+        quantity = (
+            CartItem.objects.filter(
+                cart__user=request.user,
+            ).aggregate(
+                total=Sum("quantity"),
+            )["total"]
+            or 0
+        )
     else:
         session_cart = request.session.get(SESSION_CART_KEY, {})
 

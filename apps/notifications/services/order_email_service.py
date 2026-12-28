@@ -65,10 +65,12 @@ def send_order_confirmation_email(order):
 
             image_cid = image_cids.get(image_path)
 
-        email_items.append({
-            "item": item,
-            "image_cid": image_cid,
-        })
+        email_items.append(
+            {
+                "item": item,
+                "image_cid": image_cid,
+            }
+        )
 
     context = {
         "order": order,

@@ -1,35 +1,46 @@
+import json
+import logging
+import uuid
 from decimal import Decimal
+from typing import cast
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Prefetch
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-import json
-from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.http import HttpResponse, JsonResponse
+from django.views.decorators.http import require_POST
 
 from apps.cart.models import Cart
-from apps.orders.providers.daraja_provider import DarajaError
-from apps.orders.services.payment_service import start_mpesa_payment
 from apps.catalogue.models import ProductImage, VariantOptionValue
 from apps.customers.models import Address
 from apps.delivery.choices import DeliveryMethod
 from apps.delivery.services.delivery_service import (
-    get_destination_delivery_fee,
     get_delivery_options,
+    get_destination_delivery_fee,
     get_shop_collection_fee,
 )
-from apps.orders.services.daraja_service import process_daraja_callback
-import logging
-
+from apps.orders.choices import OrderStatus
 from apps.orders.models import Order, Payment
+from apps.orders.providers.daraja_provider import DarajaError
+from apps.orders.providers.paystack_provider import (
+    PaystackError,
+    verify_webhook_signature,
+)
 from apps.orders.services import create_order_from_cart
-from django.views.decorators.http import require_POST
+from apps.orders.services.daraja_service import process_daraja_callback
+from apps.orders.services.payment_service import start_mpesa_payment
+from apps.orders.services.paystack_service import (
+    start_card_payment,
+    verify_and_process_payment,
+)
+
+logger = logging.getLogger(__name__)
 
 
-def _mpesa_customer_error(exc):
+def _mpesa_customer_error(exc: DarajaError) -> str:
     provider_description = getattr(
         exc,
         "provider_result_description",
@@ -44,24 +55,17 @@ def _mpesa_customer_error(exc):
         "or may have been charged, contact us before retrying."
     )
 
-from apps.orders.choices import OrderStatus
-from apps.orders.providers.paystack_provider import (
-    PaystackError,
-    verify_webhook_signature,
-)
-from apps.orders.services.paystack_service import (
-    start_card_payment,
-    verify_and_process_payment,
-)
-
-logger = logging.getLogger(__name__)
 
 @login_required
-def checkout(request):
+def checkout(request: HttpRequest) -> HttpResponse:
     """Display checkout and process order submissions."""
 
+    user_id = request.user.pk
+    if user_id is None:
+        return redirect("accounts:login")
+
     cart = Cart.objects.filter(
-        user=request.user,
+        user_id=user_id,
     ).first()
 
     if cart is None or not cart.items.exists():
@@ -100,47 +104,31 @@ def checkout(request):
         variant = item.variant
         product = variant.product
 
-# Prefer the image assigned to the selected variant.
-        product_images = product.checkout_images
+        # Prefer the image assigned to the selected variant.
+        product_images = cast(
+            list[ProductImage], getattr(product, "checkout_images", [])
+        )
 
         variant_image = next(
-            (
-                image
-                for image in product_images
-                if image.variant_id == variant.pk
-            ),
+            (image for image in product_images if image.variant_id == variant.pk),
             None,
         )
 
         # Fall back to the product's primary image.
         product_images_only = [
-            image
-            for image in product_images
-            if image.variant_id is None
+            image for image in product_images if image.variant_id is None
         ]
 
         primary_product_image = next(
-            (
-                image
-                for image in product_images_only
-                if image.is_primary
-            ),
+            (image for image in product_images_only if image.is_primary),
             None,
         )
 
         selected_image = (
             variant_image
             or primary_product_image
-            or (
-                product_images_only[0]
-                if product_images_only
-                else None
-            )
-            or (
-                product_images[0]
-                if product_images
-                else None
-            )
+            or (product_images_only[0] if product_images_only else None)
+            or (product_images[0] if product_images else None)
         )
 
         image_url = ""
@@ -151,7 +139,7 @@ def checkout(request):
                 if selected_image.thumbnail_image
                 else selected_image.image
             )
-            image_url = image_file.url       
+            image_url = image_file.url
 
         available = (
             variant.is_active
@@ -160,11 +148,7 @@ def checkout(request):
         )
 
         current_price = variant.effective_price
-        line_total = (
-            current_price * item.quantity
-            if available
-            else Decimal("0.00")
-        )
+        line_total = current_price * item.quantity if available else Decimal("0.00")
 
         if not available:
             has_unavailable_items = True
@@ -173,27 +157,28 @@ def checkout(request):
                 status_message = "This product is no longer available."
             else:
                 status_message = (
-                    f"Only {variant.stock_quantity} unit(s) "
-                    "are currently available."
+                    f"Only {variant.stock_quantity} unit(s) are currently available."
                 )
         else:
             status_message = ""
 
-        checkout_items.append({
-            "product": product,
-            "variant": variant,
-            "quantity": item.quantity,
-            "unit_price": current_price,
-            "line_total": line_total,
-            "available": available,
-            "status_message": status_message,
-            "image_url": image_url,
-        })
+        checkout_items.append(
+            {
+                "product": product,
+                "variant": variant,
+                "quantity": item.quantity,
+                "unit_price": current_price,
+                "line_total": line_total,
+                "available": available,
+                "status_message": status_message,
+                "image_url": image_url,
+            }
+        )
 
         subtotal += line_total
 
     addresses = Address.objects.filter(
-        customer__user=request.user,
+        customer__user_id=user_id,
     ).order_by("-is_default", "-created_at")
 
     delivery_options = get_delivery_options()
@@ -206,15 +191,9 @@ def checkout(request):
         for option in delivery_options
         if option["code"] == DeliveryMethod.COURIER_DELIVERY
     ]
-    courier_options_by_choice = {
-        option["choice"]: option
-        for option in courier_options
-    }
+    courier_options_by_choice = {option["choice"]: option for option in courier_options}
 
-    selected_address = (
-        addresses.filter(is_default=True).first()
-        or addresses.first()
-    )
+    selected_address = addresses.filter(is_default=True).first() or addresses.first()
     selected_method = ""
     selected_delivery_option = ""
     selected_courier = None
@@ -241,9 +220,7 @@ def checkout(request):
             errors.append("Please select a valid saved address.")
 
         # Validate the delivery method and calculate its fee.
-        selected_courier = courier_options_by_choice.get(
-            selected_delivery_option
-        )
+        selected_courier = courier_options_by_choice.get(selected_delivery_option)
         if selected_delivery_option == DeliveryMethod.SHOP_COLLECTION:
             selected_method = DeliveryMethod.SHOP_COLLECTION
             delivery_fee = get_shop_collection_fee()
@@ -259,52 +236,52 @@ def checkout(request):
             )
             if selected_destination is None:
                 errors.append(
-                    f"Choose an active destination for "
-                    f"{selected_courier['name']}."
+                    f"Choose an active destination for {selected_courier['name']}."
                 )
             else:
                 try:
-                    delivery_fee = get_destination_delivery_fee(
-                        selected_destination.pk
-                    )
+                    delivery_fee = get_destination_delivery_fee(selected_destination.pk)
                 except ValidationError as exc:
                     errors.extend(exc.messages)
         else:
             errors.append("Please select a valid delivery method.")
 
         if has_unavailable_items:
-            errors.append(
-                "Please update your shopping bag before proceeding."
-            )
+            errors.append("Please update your shopping bag before proceeding.")
+        if delivery_fee is None:
+            errors.append("Please select a valid delivery option.")
 
-        if not errors:
+        if not errors and delivery_fee is not None:
             estimated_total = subtotal + delivery_fee
 
             if action == "place_order":
-                try:
-                    order = create_order_from_cart(
-                        user=request.user,
-                        address_id=selected_address.pk,
-                        delivery_method=selected_method,
-                        destination_id=(
-                            selected_destination.pk
-                            if selected_destination
-                            else None
-                        ),
-                    )
-                except ValidationError as exc:
-                    errors.extend(exc.messages)
-                    estimated_total = None
+                if selected_address is None:
+                    errors.append("Choose a delivery address.")
                 else:
-                    messages.success(
-                        request,
-                        "Your order was created successfully.",
-                    )
+                    try:
+                        order = create_order_from_cart(
+                            user=request.user,
+                            address_id=selected_address.pk,
+                            delivery_method=selected_method,
+                            destination_id=(
+                                selected_destination.pk
+                                if selected_destination
+                                else None
+                            ),
+                        )
+                    except ValidationError as exc:
+                        errors.extend(exc.messages)
+                        estimated_total = None
+                    else:
+                        messages.success(
+                            request,
+                            "Your order was created successfully.",
+                        )
 
-                    return redirect(
-                        "orders:confirmation",
-                        order_id=order.pk,
-                    )
+                        return redirect(
+                            "orders:confirmation",
+                            order_id=order.pk,
+                        )
 
     context = {
         "checkout_items": checkout_items,
@@ -328,7 +305,7 @@ def checkout(request):
 
 
 @login_required
-def order_confirmation(request, order_id):
+def order_confirmation(request: HttpRequest, order_id: uuid.UUID) -> HttpResponse:
     """Show confirmation for an order belonging to the current customer."""
 
     order = get_object_or_404(
@@ -336,11 +313,7 @@ def order_confirmation(request, order_id):
         pk=order_id,
         customer=request.user,
     )
-    latest_payment = (
-        Payment.objects.filter(order=order)
-        .order_by("-created_at")
-        .first()
-    )
+    latest_payment = Payment.objects.filter(order=order).order_by("-created_at").first()
 
     return render(
         request,
@@ -351,9 +324,13 @@ def order_confirmation(request, order_id):
         },
     )
 
+
 @login_required
 @require_POST
-def start_card_payment_view(request, order_id):
+def start_card_payment_view(
+    request: HttpRequest,
+    order_id: uuid.UUID,
+) -> HttpResponse:
     """Start a hosted Paystack card payment for the customer's order."""
 
     order = get_object_or_404(
@@ -395,7 +372,7 @@ def start_card_payment_view(request, order_id):
 
 
 @login_required
-def paystack_callback(request):
+def paystack_callback(request: HttpRequest) -> HttpResponse:
     """Verify a Paystack payment after the customer returns."""
 
     reference = request.GET.get("reference")
@@ -455,9 +432,10 @@ def paystack_callback(request):
         order_id=payment.order_id,
     )
 
+
 @csrf_exempt
 @require_POST
-def paystack_webhook(request):
+def paystack_webhook(request: HttpRequest) -> HttpResponse:
     """
     Receive and process Paystack webhook notifications.
 
@@ -495,9 +473,7 @@ def paystack_webhook(request):
     if not isinstance(reference, str) or not reference.strip():
         return HttpResponse(status=400)
 
-    if not Payment.objects.filter(
-        provider_reference=reference
-    ).exists():
+    if not Payment.objects.filter(provider_reference=reference).exists():
         logger.warning(
             "Received Paystack webhook for unknown reference %s",
             reference,
@@ -523,9 +499,10 @@ def paystack_webhook(request):
 
     return HttpResponse(status=200)
 
+
 @csrf_exempt
 @require_POST
-def daraja_callback(request):
+def daraja_callback(request: HttpRequest) -> HttpResponse:
     """
     Receive and reconcile Safaricom Daraja STK Push callbacks.
 
@@ -568,9 +545,13 @@ def daraja_callback(request):
         status=200,
     )
 
+
 @login_required
 @require_POST
-def proceed_to_payment_view(request, order_id):
+def proceed_to_payment_view(
+    request: HttpRequest,
+    order_id: uuid.UUID,
+) -> HttpResponse:
     """Route the customer to their selected payment provider."""
 
     order = get_object_or_404(
@@ -649,10 +630,14 @@ def proceed_to_payment_view(request, order_id):
         "orders:confirmation",
         order_id=order.pk,
     )
-    
+
+
 @login_required
 @require_POST
-def start_mpesa_payment_view(request, order_id):
+def start_mpesa_payment_view(
+    request: HttpRequest,
+    order_id: uuid.UUID,
+) -> HttpResponse:
     """Initiate an M-Pesa STK Push for the customer's order."""
 
     order = get_object_or_404(

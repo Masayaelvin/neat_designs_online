@@ -1,4 +1,3 @@
-
 from collections import defaultdict
 from collections.abc import Iterable
 from uuid import UUID
@@ -27,17 +26,13 @@ def validate_variant_combination(
     option assigned to the product. Existing combinations are rejected.
     """
     if not product.pk:
-        raise ValidationError(
-            "Save the product before creating variants."
-        )
+        raise ValidationError("Save the product before creating variants.")
 
     # Get the permitted values for each option assigned to this product.
     assignments = product.option_assignments.prefetch_related("values")
 
     allowed_values = {
-        assignment.option_id: {
-            value.pk for value in assignment.values.all()
-        }
+        assignment.option_id: {value.pk for value in assignment.values.all()}
         for assignment in assignments
     }
 
@@ -48,20 +43,14 @@ def validate_variant_combination(
     ]
 
     if len(submitted_ids) != len(set(submitted_ids)):
-        raise ValidationError(
-            "Duplicate option values were submitted."
-        )
+        raise ValidationError("Duplicate option values were submitted.")
 
     selected_values = list(
-        ProductOptionValue.objects.filter(
-            pk__in=submitted_ids
-        ).select_related("option")
+        ProductOptionValue.objects.filter(pk__in=submitted_ids).select_related("option")
     )
 
     if len(selected_values) != len(submitted_ids):
-        raise ValidationError(
-            "One or more selected option values do not exist."
-        )
+        raise ValidationError("One or more selected option values do not exist.")
 
     # Group selected values by their parent option.
     values_by_option = defaultdict(list)
@@ -79,27 +68,23 @@ def validate_variant_combination(
     for option_id, values in values_by_option.items():
         if len(values) != 1:
             raise ValidationError(
-                "A variant cannot have multiple values "
-                "for the same option."
+                "A variant cannot have multiple values for the same option."
             )
 
         if values[0].pk not in allowed_values[option_id]:
             raise ValidationError(
-                f"'{values[0]}' is not an allowed value "
-                "for this product."
+                f"'{values[0]}' is not an allowed value for this product."
             )
 
     selected_ids = {value.pk for value in selected_values}
 
     # Prevent duplicate combinations, including inactive variants.
-    existing_variants = ProductVariant.objects.filter(
-        product=product
-    ).prefetch_related("option_values")
+    existing_variants = ProductVariant.objects.filter(product=product).prefetch_related(
+        "option_values"
+    )
 
     if exclude_variant and exclude_variant.pk:
-        existing_variants = existing_variants.exclude(
-            pk=exclude_variant.pk
-        )
+        existing_variants = existing_variants.exclude(pk=exclude_variant.pk)
 
     for existing_variant in existing_variants:
         existing_ids = {
@@ -109,8 +94,7 @@ def validate_variant_combination(
 
         if existing_ids == selected_ids:
             raise ValidationError(
-                "A variant with this option combination "
-                "already exists."
+                "A variant with this option combination already exists."
             )
 
     return selected_values
@@ -133,9 +117,7 @@ def create_product_variant(
     creating duplicate variants for the same product.
     """
     if not product.pk:
-        raise ValidationError(
-            "Save the product before creating variants."
-        )
+        raise ValidationError("Save the product before creating variants.")
 
     # Serialize variant creation for this product.
     product = Product.objects.select_for_update().get(pk=product.pk)

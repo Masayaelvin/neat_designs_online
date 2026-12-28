@@ -6,7 +6,11 @@ from . import views
 app_name = "dashboard"
 
 urlpatterns = [
-    path("", RedirectView.as_view(pattern_name="dashboard:overview", permanent=False), name="admin_root"),
+    path(
+        "",
+        RedirectView.as_view(pattern_name="dashboard:overview", permanent=False),
+        name="admin_root",
+    ),
     path("login/", views.admin_login, name="login"),
     path("logout/", views.admin_logout, name="logout"),
     path("staff/", views.staff_accounts, name="staff_accounts"),

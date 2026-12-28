@@ -1,9 +1,11 @@
 import uuid
 from decimal import Decimal
+from typing import TypedDict, cast
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Prefetch
+from django.db.models import Prefetch, QuerySet
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
@@ -20,8 +22,24 @@ from apps.catalogue.models import (
     VariantOptionValue,
 )
 
+CartLineId = uuid.UUID
 
-def _get_cart_images():
+
+class CartLine(TypedDict):
+    id: CartLineId
+    variant: ProductVariant
+    quantity: int
+    unit_price: Decimal
+    total_price: Decimal
+    image: ProductImage | None
+    option_values: list[VariantOptionValue]
+    stock_quantity: int
+    status: str
+    status_message: str
+    can_update: bool
+
+
+def _get_cart_images() -> QuerySet[ProductImage]:
     """Return product images ordered with primary images first."""
     return ProductImage.objects.order_by(
         "-is_primary",
@@ -30,7 +48,7 @@ def _get_cart_images():
     )
 
 
-def _get_variant_option_values():
+def _get_variant_option_values() -> QuerySet[VariantOptionValue]:
     """Load option names and values without additional queries."""
     return VariantOptionValue.objects.select_related(
         "option_value",
@@ -38,7 +56,9 @@ def _get_variant_option_values():
     )
 
 
-def _get_guest_cart_items(request):
+def _get_guest_cart_items(
+    request: HttpRequest,
+) -> tuple[list[CartLine], Decimal, int]:
     """Build cart lines from the visitor's session cart."""
     session_cart = request.session.get(SESSION_CART_KEY, {})
 
@@ -62,32 +82,36 @@ def _get_guest_cart_items(request):
         except (ValueError, TypeError, AttributeError):
             continue
 
-    variants = ProductVariant.objects.filter(
-        pk__in=valid_quantities.keys(),
-        is_active=True,
-        stock_quantity__gt=0,
-        product__status="active",
-    ).select_related(
-        "product",
-    ).prefetch_related(
-        Prefetch(
-            "option_values",
-            queryset=_get_variant_option_values(),
-            to_attr="cart_option_values",
-        ),
-        Prefetch(
-            "images",
-            queryset=_get_cart_images(),
-            to_attr="cart_variant_images",
-        ),
-        Prefetch(
-            "product__images",
-            queryset=_get_cart_images(),
-            to_attr="cart_product_images",
-        ),
+    variants = (
+        ProductVariant.objects.filter(
+            pk__in=valid_quantities.keys(),
+            is_active=True,
+            stock_quantity__gt=0,
+            product__status="active",
+        )
+        .select_related(
+            "product",
+        )
+        .prefetch_related(
+            Prefetch(
+                "option_values",
+                queryset=_get_variant_option_values(),
+                to_attr="cart_option_values",
+            ),
+            Prefetch(
+                "images",
+                queryset=_get_cart_images(),
+                to_attr="cart_variant_images",
+            ),
+            Prefetch(
+                "product__images",
+                queryset=_get_cart_images(),
+                to_attr="cart_product_images",
+            ),
+        )
     )
 
-    cart_items = []
+    cart_items: list[CartLine] = []
     subtotal = Decimal("0.00")
     total_quantity = 0
     available_ids = set()
@@ -102,8 +126,18 @@ def _get_guest_cart_items(request):
         unit_price = variant.effective_price
         total_price = unit_price * quantity
 
-        variant_images = variant.cart_variant_images
-        product_images = variant.product.cart_product_images
+        variant_images = cast(
+            list[ProductImage],
+            getattr(variant, "cart_variant_images", []),
+        )
+        product_images = cast(
+            list[ProductImage],
+            getattr(variant.product, "cart_product_images", []),
+        )
+        option_values = cast(
+            list[VariantOptionValue],
+            getattr(variant, "cart_option_values", []),
+        )
 
         image = (
             variant_images[0]
@@ -113,19 +147,21 @@ def _get_guest_cart_items(request):
             else None
         )
 
-        cart_items.append({
-            "id": variant.pk,
-            "variant": variant,
-            "quantity": quantity,
-            "unit_price": unit_price,
-            "total_price": total_price,
-            "image": image,
-            "option_values": variant.cart_option_values,
-            "stock_quantity": variant.stock_quantity,
-            "status": "available",
-            "status_message": "",
-            "can_update": True,
-        })
+        cart_items.append(
+            {
+                "id": cast(CartLineId, variant.pk),
+                "variant": variant,
+                "quantity": quantity,
+                "unit_price": unit_price,
+                "total_price": total_price,
+                "image": image,
+                "option_values": option_values,
+                "stock_quantity": variant.stock_quantity,
+                "status": "available",
+                "status_message": "",
+                "can_update": True,
+            }
+        )
 
         subtotal += total_price
         total_quantity += quantity
@@ -149,33 +185,42 @@ def _get_guest_cart_items(request):
     return cart_items, subtotal, total_quantity
 
 
-
-def _get_customer_cart_items(request):
+def _get_customer_cart_items(
+    request: HttpRequest,
+) -> tuple[list[CartLine], Decimal, int]:
     """Build cart lines and availability warnings for a signed-in customer."""
-    cart_items = CartItem.objects.filter(
-        cart__user=request.user,
-    ).select_related(
-        "variant",
-        "variant__product",
-    ).prefetch_related(
-        Prefetch(
-            "variant__option_values",
-            queryset=_get_variant_option_values(),
-            to_attr="cart_option_values",
-        ),
-        Prefetch(
-            "variant__images",
-            queryset=_get_cart_images(),
-            to_attr="cart_variant_images",
-        ),
-        Prefetch(
-            "variant__product__images",
-            queryset=_get_cart_images(),
-            to_attr="cart_product_images",
-        ),
+    user_id = request.user.pk
+    if user_id is None:
+        return [], Decimal("0.00"), 0
+
+    cart_items = (
+        CartItem.objects.filter(
+            cart__user_id=user_id,
+        )
+        .select_related(
+            "variant",
+            "variant__product",
+        )
+        .prefetch_related(
+            Prefetch(
+                "variant__option_values",
+                queryset=_get_variant_option_values(),
+                to_attr="cart_option_values",
+            ),
+            Prefetch(
+                "variant__images",
+                queryset=_get_cart_images(),
+                to_attr="cart_variant_images",
+            ),
+            Prefetch(
+                "variant__product__images",
+                queryset=_get_cart_images(),
+                to_attr="cart_product_images",
+            ),
+        )
     )
 
-    lines = []
+    lines: list[CartLine] = []
     subtotal = Decimal("0.00")
     total_quantity = 0
 
@@ -183,8 +228,18 @@ def _get_customer_cart_items(request):
         variant = item.variant
         product = variant.product
 
-        variant_images = variant.cart_variant_images
-        product_images = product.cart_product_images
+        variant_images = cast(
+            list[ProductImage],
+            getattr(variant, "cart_variant_images", []),
+        )
+        product_images = cast(
+            list[ProductImage],
+            getattr(product, "cart_product_images", []),
+        )
+        option_values = cast(
+            list[VariantOptionValue],
+            getattr(variant, "cart_option_values", []),
+        )
 
         image = (
             variant_images[0]
@@ -200,15 +255,11 @@ def _get_customer_cart_items(request):
 
         if not variant.is_active or product.status != "active":
             status = "unavailable"
-            status_message = (
-                "This product option is no longer available."
-            )
+            status_message = "This product option is no longer available."
             can_update = False
         elif variant.stock_quantity < 1:
             status = "unavailable"
-            status_message = (
-                "This item is currently out of stock."
-            )
+            status_message = "This item is currently out of stock."
             can_update = False
         elif item.quantity > variant.stock_quantity:
             status = "stock_changed"
@@ -218,25 +269,23 @@ def _get_customer_cart_items(request):
             )
 
         # Only valid lines contribute to the purchase subtotal.
-        line_total = (
-            item.total_price
-            if status == "available"
-            else Decimal("0.00")
-        )
+        line_total = item.total_price if status == "available" else Decimal("0.00")
 
-        lines.append({
-            "id": item.pk,
-            "variant": variant,
-            "quantity": item.quantity,
-            "unit_price": item.unit_price,
-            "total_price": line_total,
-            "image": image,
-            "option_values": variant.cart_option_values,
-            "stock_quantity": variant.stock_quantity,
-            "status": status,
-            "status_message": status_message,
-            "can_update": can_update,
-        })
+        lines.append(
+            {
+                "id": cast(CartLineId, item.pk),
+                "variant": variant,
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+                "total_price": line_total,
+                "image": image,
+                "option_values": option_values,
+                "stock_quantity": variant.stock_quantity,
+                "status": status,
+                "status_message": status_message,
+                "can_update": can_update,
+            }
+        )
 
         if status == "available":
             subtotal += line_total
@@ -245,16 +294,12 @@ def _get_customer_cart_items(request):
     return lines, subtotal, total_quantity
 
 
-def cart_detail(request):
+def cart_detail(request: HttpRequest) -> HttpResponse:
     """Display the current visitor's shopping bag."""
     if request.user.is_authenticated:
-        cart_items, subtotal, total_quantity = (
-            _get_customer_cart_items(request)
-        )
+        cart_items, subtotal, total_quantity = _get_customer_cart_items(request)
     else:
-        cart_items, subtotal, total_quantity = (
-            _get_guest_cart_items(request)
-        )
+        cart_items, subtotal, total_quantity = _get_guest_cart_items(request)
 
     context = {
         "cart_items": cart_items,
@@ -266,7 +311,7 @@ def cart_detail(request):
 
 
 @require_POST
-def cart_add(request):
+def cart_add(request: HttpRequest) -> HttpResponse:
     """Add a selected product variant to the shopping bag."""
     variant_id = request.POST.get("variant_id")
     quantity = request.POST.get("quantity", 1)
@@ -286,7 +331,7 @@ def cart_add(request):
 
 
 @require_POST
-def cart_update(request):
+def cart_update(request: HttpRequest) -> HttpResponse:
     """Update the quantity of an existing cart line."""
     item_id = request.POST.get("item_id")
     quantity = request.POST.get("quantity")
@@ -306,7 +351,7 @@ def cart_update(request):
 
 
 @require_POST
-def cart_remove(request):
+def cart_remove(request: HttpRequest) -> HttpResponse:
     """Remove a cart line."""
     item_id = request.POST.get("item_id")
 

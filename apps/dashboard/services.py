@@ -9,11 +9,11 @@ from calendar import month_abbr
 from collections import OrderedDict
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, Q, Sum
+from django.db.models import Count, DecimalField, Sum
 from django.db.models.functions import Coalesce, TruncMonth
 from django.utils import timezone
 
-from apps.catalogue.models import Category, Product, ProductVariant
+from apps.catalogue.models import Category
 from apps.orders.choices import OrderStatus
 from apps.orders.models import Order, OrderItem
 
@@ -156,12 +156,20 @@ def kpi_summary():
     revenue_now, orders_now = window(this_month_start, now + timezone.timedelta(days=1))
     revenue_prev, orders_prev = window(last_month_start, last_month_end)
 
-    customers_now = Order.objects.filter(created_at__gte=this_month_start).values(
-        "customer_email"
-    ).distinct().count()
-    customers_prev = Order.objects.filter(
-        created_at__gte=last_month_start, created_at__lt=last_month_end
-    ).values("customer_email").distinct().count()
+    customers_now = (
+        Order.objects.filter(created_at__gte=this_month_start)
+        .values("customer_email")
+        .distinct()
+        .count()
+    )
+    customers_prev = (
+        Order.objects.filter(
+            created_at__gte=last_month_start, created_at__lt=last_month_end
+        )
+        .values("customer_email")
+        .distinct()
+        .count()
+    )
 
     aov_now = revenue_now / orders_now if orders_now else ZERO
     aov_prev = revenue_prev / orders_prev if orders_prev else ZERO
@@ -274,13 +282,18 @@ def product_stock_state(product):
     if stock == 0:
         return {"stock": 0, "badge": "badge--danger", "label": "Out of stock"}
     if stock <= 10:
-        return {"stock": stock, "badge": "badge--warning", "label": f"Only {stock} left"}
+        return {
+            "stock": stock,
+            "badge": "badge--warning",
+            "label": f"Only {stock} left",
+        }
     if stock <= 20:
         return {"stock": stock, "badge": "badge--info", "label": "Low stock"}
     return {
         "stock": stock,
         "badge": "badge--success",
-        "label": f"In stock \u00b7 {len(active)} SKU" + ("" if len(active) == 1 else "s"),
+        "label": f"In stock \u00b7 {len(active)} SKU"
+        + ("" if len(active) == 1 else "s"),
     }
 
 

@@ -88,4 +88,4 @@ class ProductOptionAssignment(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.product.name} - {self.option.name}"  
+        return f"{self.product.name} - {self.option.name}"

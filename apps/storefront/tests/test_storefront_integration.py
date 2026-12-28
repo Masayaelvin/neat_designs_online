@@ -6,9 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.cart.models import CartItem
-from apps.cart.services import SESSION_CART_KEY
 from apps.catalogue.models import Product, ProductVariant
-
 
 User = get_user_model()
 

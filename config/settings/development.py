@@ -9,7 +9,7 @@ EMAIL_BACKEND = os.getenv(
 ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
-    "phylacteried-takisha-nonilluminatingly.ngrok-free.dev"
+    "phylacteried-takisha-nonilluminatingly.ngrok-free.dev",
 ]
 
 CSRF_TRUSTED_ORIGINS = [

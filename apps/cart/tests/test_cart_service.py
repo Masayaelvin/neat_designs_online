@@ -1,12 +1,9 @@
-
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.exceptions import ValidationError
-from django.test import Client, RequestFactory, TestCase
-from django.contrib.messages.middleware import MessageMiddleware
-from django.contrib.sessions.middleware import SessionMiddleware
+from django.test import RequestFactory, TestCase
 
 from apps.cart.models import Cart, CartItem
 from apps.cart.services import (
@@ -17,7 +14,6 @@ from apps.cart.services import (
     update_item,
 )
 from apps.catalogue.models import Product, ProductVariant
-
 
 User = get_user_model()
 
@@ -180,9 +176,7 @@ class AuthenticatedCartTests(CartTestMixin, TestCase):
 
         remove_item(self.request, item.pk)
 
-        self.assertFalse(
-            CartItem.objects.filter(pk=item.pk).exists()
-        )
+        self.assertFalse(CartItem.objects.filter(pk=item.pk).exists())
 
     def test_cart_subtotal_and_quantity(self):
         add_item(self.request, self.variant.pk, 3)
@@ -279,9 +273,7 @@ class GuestCartMergeTests(CartTestMixin, TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             messages = merge_guest_cart(self.user, self.session)
 
-        self.assertFalse(
-            CartItem.objects.filter(cart__user=self.user).exists()
-        )
+        self.assertFalse(CartItem.objects.filter(cart__user=self.user).exists())
         self.assertTrue(messages)
         self.assertNotIn(SESSION_CART_KEY, self.session)
 

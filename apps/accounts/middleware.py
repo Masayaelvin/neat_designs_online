@@ -1,8 +1,8 @@
-
+from django.conf import settings
 from django.contrib import auth
 from django.contrib.sessions.models import Session
 from django.utils import timezone
-from django.conf import settings
+
 from .models import UserSession
 from .signals import get_device_name
 
@@ -21,10 +21,14 @@ class SessionActivityMiddleware:
             session_key = request.session.session_key
             now = timezone.now()
 
-            session = Session.objects.filter(
-                session_key=session_key,
-                expire_date__gt=now,
-            ).first() if session_key else None
+            session = (
+                Session.objects.filter(
+                    session_key=session_key,
+                    expire_date__gt=now,
+                ).first()
+                if session_key
+                else None
+            )
 
             if session is None:
                 # The underlying Django session has expired or
@@ -39,9 +43,7 @@ class SessionActivityMiddleware:
                         "device_name": get_device_name(
                             request.META.get("HTTP_USER_AGENT", "")
                         ),
-                        "user_agent": request.META.get(
-                            "HTTP_USER_AGENT", ""
-                        ),
+                        "user_agent": request.META.get("HTTP_USER_AGENT", ""),
                         "ip_address": request.META.get("REMOTE_ADDR"),
                     },
                 )
@@ -51,9 +53,9 @@ class SessionActivityMiddleware:
                 else:
                     request.session.set_expiry(settings.SESSION_COOKIE_AGE)
 
-                    UserSession.objects.filter(
-                        pk=user_session.pk
-                    ).update(last_activity=now)
+                    UserSession.objects.filter(pk=user_session.pk).update(
+                        last_activity=now
+                    )
 
         response = self.get_response(request)
         return response
