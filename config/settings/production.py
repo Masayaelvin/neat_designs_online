@@ -18,13 +18,24 @@ DEBUG = False
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS")
+
 if not ALLOWED_HOSTS:
     raise ImproperlyConfigured(
         "DJANGO_ALLOWED_HOSTS must be configured for production."
     )
 
-CSRF_TRUSTED_ORIGINS = []
+CSRF_TRUSTED_ORIGINS = _env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
+
+CSRF_TRUSTED_ORIGINS = [
+    origin if "://" in origin else f"https://{origin}"
+    for origin in CSRF_TRUSTED_ORIGINS
+]
+
+if not CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS = [
+        f"https://{host}" for host in ALLOWED_HOSTS if "://" not in host
+    ]
 
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
