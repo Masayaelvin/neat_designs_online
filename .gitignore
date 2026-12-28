@@ -118,3 +118,6 @@ celerybeat.pid
 
 # SageMath
 *.sage.py
+
+# custom additions
+/docs
