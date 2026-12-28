@@ -15,28 +15,16 @@ def _env_list(name):
 
 DEBUG = False
 
-try:
-    SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
-except KeyError as exc:
-    raise ImproperlyConfigured(
-        "DJANGO_SECRET_KEY must be configured for production."
-    ) from exc
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
-ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS")
+
+ALLOWED_HOSTS = []
 if not ALLOWED_HOSTS:
     raise ImproperlyConfigured(
         "DJANGO_ALLOWED_HOSTS must be configured for production."
     )
 
-CSRF_TRUSTED_ORIGINS = _env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
-CSRF_TRUSTED_ORIGINS = [
-    origin if "://" in origin else f"https://{origin}"
-    for origin in CSRF_TRUSTED_ORIGINS
-]
-if not CSRF_TRUSTED_ORIGINS:
-    CSRF_TRUSTED_ORIGINS = [
-        f"https://{host}" for host in ALLOWED_HOSTS if "://" not in host
-    ]
+CSRF_TRUSTED_ORIGINS = []
 
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
@@ -50,13 +38,13 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
 EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() == "true"
 
 SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
-SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "same-origin"
+# CSRF_COOKIE_SECURE = True
+# SECURE_CONTENT_TYPE_NOSNIFF = True
+# SECURE_REFERRER_POLICY = "same-origin"
 SECURE_SSL_REDIRECT = _env_bool("DJANGO_SECURE_SSL_REDIRECT", True)
-SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "3600"))
-SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool(
-    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS",
-    False,
-)
-SECURE_HSTS_PRELOAD = _env_bool("DJANGO_SECURE_HSTS_PRELOAD", False)
+# SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "3600"))
+# SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool(
+#     "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS",
+#     False,
+# )
+# SECURE_HSTS_PRELOAD = _env_bool("DJANGO_SECURE_HSTS_PRELOAD", False)

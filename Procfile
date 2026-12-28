@@ -1,1 +1,1 @@
-web: python manage.py collectstatic && gunicorn config.wsgi --bind 0.0.0.0:$PORT
+web: python manage.py collectstatic --noinput --settings=config.settings.production && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
