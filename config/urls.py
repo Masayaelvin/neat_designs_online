@@ -15,6 +15,7 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
+from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include, path
@@ -23,6 +24,7 @@ from django.urls import include, path
 
 urlpatterns = [
     # Custom admin replacement. Django's admin site is intentionally not routed.
+    path("django-admin/", admin.site.urls),
     path("admin/", include("apps.dashboard.urls")),
     path("checkout/", include("apps.orders.urls")),
     path("", include("apps.storefront.urls")),  # Include the storefront app urls

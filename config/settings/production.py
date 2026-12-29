@@ -3,6 +3,7 @@ import os
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *
+import dj_database_url
 
 
 def _env_bool(name, default=False):
@@ -14,6 +15,14 @@ def _env_list(name):
 
 
 DEBUG = True
+
+DATABASES = {
+    "default": dj_database_url.config(
+        default=os.getenv("DATABASE_URL"),
+        conn_max_age=600,
+        ssl_require=True,
+    )
+}
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 

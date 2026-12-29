@@ -8,7 +8,7 @@ import sys
 def default_settings_module(argv):
     if argv and argv[0] == "test":
         return "config.settings.test"
-    return "config.settings.development"
+    return "config.settings.production"
 
 
 def main():
