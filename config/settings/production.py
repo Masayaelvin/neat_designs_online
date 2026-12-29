@@ -13,7 +13,7 @@ def _env_list(name):
     return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
 
 
-DEBUG = False
+DEBUG = True
 
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 
