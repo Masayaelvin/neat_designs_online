@@ -11,6 +11,7 @@
 
   <form method="post" enctype="multipart/form-data" class="panel" novalidate>
     {% csrf_token %}
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     <div class="panel__head">
       <div><h3>{{ page_title }}</h3><p>{{ page_subtitle }}</p></div>
     </div>

@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.catalogue.models import Category
+from apps.catalogue.models import Category, Product
 
 
 class CategoryManagementTests(TestCase):
@@ -70,6 +70,25 @@ class CategoryManagementTests(TestCase):
             fetch_redirect_response=False,
         )
         self.assertFalse(Category.objects.filter(pk=category.pk).exists())
+
+    def test_product_category_step_has_custom_add_category_action(self):
+        product = Product.objects.create(
+            name="Test Jacket",
+            slug="test-jacket",
+            base_price="5000.00",
+        )
+
+        response = self.client.get(
+            reverse(
+                "dashboard:product_edit",
+                args=[product.pk, "categories"],
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Add Category")
+        self.assertContains(response, reverse("dashboard:category_create"))
+        self.assertNotContains(response, "Django admin")
 
     def test_category_validation_preserves_page_and_rejects_duplicate_slug(self):
         Category.objects.create(name="Existing", slug="existing")

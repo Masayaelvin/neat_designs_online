@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.db.models import Count, ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.catalogue.models import Category
@@ -111,6 +112,7 @@ def category_detail(request, category_id):
 
 def _category_form(request, category):
     adding = category is None
+    next_url = request.POST.get("next") or request.GET.get("next")
     form = CategoryForm(
         request.POST or None,
         request.FILES or None,
@@ -124,6 +126,12 @@ def _category_form(request, category):
             request,
             f"Category \"{saved.name}\" {'created' if adding else 'updated'}.",
         )
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return redirect(next_url)
         return redirect("dashboard:category_detail", category_id=saved.pk)
 
     return _form_page(
@@ -133,6 +141,7 @@ def _category_form(request, category):
         subtitle="Categories group products in the storefront",
         form=form,
         back_url=reverse("dashboard:categories"),
+        next_url=next_url,
         submit_label="Create category" if adding else "Save changes",
     )
 
