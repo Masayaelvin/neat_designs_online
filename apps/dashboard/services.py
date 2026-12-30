@@ -317,3 +317,32 @@ def category_tree():
         tree.append({"obj": root, "depth": 0, "children": children})
 
     return tree
+
+
+def category_rows():
+    categories = Category.objects.all().order_by(
+        "display_order",
+        "name",
+    )
+    children = {}
+    for category in categories:
+        children.setdefault(category.parent_id, []).append(category)
+
+    rows = []
+
+    def walk(parent_id, ancestors, names):
+        for category in children.get(parent_id, []):
+            path = names + [category.name]
+            rows.append(
+                {
+                    "obj": category,
+                    "depth": len(ancestors),
+                    "ancestors": ancestors,
+                    "path": " › ".join(path),
+                    "child_count": len(children.get(category.pk, [])),
+                }
+            )
+            walk(category.pk, ancestors + [category.pk], path)
+
+    walk(None, [], [])
+    return rows

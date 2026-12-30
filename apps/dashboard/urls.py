@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.generic import RedirectView
 
-from . import views
+from . import management_views, views
 
 app_name = "dashboard"
 
@@ -92,5 +92,30 @@ urlpatterns = [
         "dashboard/delivery/destinations/<uuid:destination_id>/toggle/",
         views.delivery_destination_toggle,
         name="delivery_destination_toggle",
+    ),
+    path(
+        "dashboard/categories/",
+        management_views.categories,
+        name="categories",
+    ),
+    path(
+        "dashboard/categories/new/",
+        management_views.category_create,
+        name="category_create",
+    ),
+    path(
+        "dashboard/categories/<int:category_id>/",
+        management_views.category_detail,
+        name="category_detail",
+    ),
+    path(
+        "dashboard/categories/<int:category_id>/edit/",
+        management_views.category_edit,
+        name="category_edit",
+    ),
+    path(
+        "dashboard/categories/<int:category_id>/delete/",
+        management_views.category_delete,
+        name="category_delete",
     ),
 ]

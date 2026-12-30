@@ -13,12 +13,16 @@ from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 
 from apps.catalogue.models import (
+    Category,
     Product,
+    ProductImage,
     ProductOption,
     ProductOptionValue,
     ProductVariant,
 )
 from apps.delivery.models import Courier, CourierDestination
+
+from .services import category_rows
 
 
 class ProductDetailsForm(forms.ModelForm):
@@ -124,14 +128,15 @@ class CourierForm(forms.ModelForm):
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
         slug = slugify(name)
+        others = Courier.objects.exclude(pk=self.instance.pk)
 
         if not slug:
             raise forms.ValidationError(
                 "Use a name that can be converted into a service identifier."
             )
-        if Courier.objects.filter(name__iexact=name).exists():
+        if others.filter(name__iexact=name).exists():
             raise forms.ValidationError("A service with this name already exists.")
-        if Courier.objects.filter(slug=slug).exists():
+        if self.instance._state.adding and others.filter(slug=slug).exists():
             raise forms.ValidationError(
                 "A service with this name or identifier already exists."
             )
@@ -426,6 +431,10 @@ class StaffAccountForm(forms.ModelForm):
                         ("catalogue", "add_product"),
                         ("catalogue", "change_product"),
                         ("catalogue", "delete_product"),
+                        ("catalogue", "view_category"),
+                        ("catalogue", "add_category"),
+                        ("catalogue", "change_category"),
+                        ("catalogue", "delete_category"),
                     ]
                 )
             if self.cleaned_data["view_customers"]:
@@ -447,3 +456,69 @@ class StaffAccountForm(forms.ModelForm):
                     permissions.append(permission)
             user.user_permissions.set(permissions)
         return user
+
+
+class StyledFormMixin:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            widget = field.widget
+            if isinstance(widget, (forms.CheckboxInput, forms.FileInput)):
+                continue
+            css = "select" if isinstance(widget, forms.Select) else "input"
+            if isinstance(widget, forms.Textarea):
+                css = "input input--area"
+                widget.attrs["rows"] = 4
+            widget.attrs.setdefault("class", css)
+
+
+class CategoryForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = Category
+        fields = (
+            "name",
+            "slug",
+            "parent",
+            "description",
+            "image",
+            "display_order",
+            "is_active",
+        )
+        labels = {"parent": "Parent category", "is_active": "Active"}
+        help_texts = {
+            "slug": "Used in the storefront address. Leave blank to use the name.",
+            "display_order": "Lower numbers are listed first.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        rows = category_rows()
+        labels = {row["obj"].pk: row["path"] for row in rows}
+        blocked = set()
+        if not self.instance._state.adding:
+            blocked = {self.instance.pk}
+            blocked |= {
+                row["obj"].pk
+                for row in rows
+                if self.instance.pk in row["ancestors"]
+            }
+        parent = self.fields["parent"]
+        parent.queryset = Category.objects.exclude(pk__in=blocked)
+        parent.empty_label = "None (top level)"
+        parent.label_from_instance = lambda obj: labels.get(obj.pk, obj.name)
+
+    def clean(self):
+        cleaned = super().clean()
+        name = cleaned.get("name")
+        if name and "slug" not in self.errors and not cleaned.get("slug"):
+            slug = slugify(name)
+            if not slug:
+                self.add_error("slug", "Enter a slug for this name.")
+            elif Category.objects.filter(slug=slug).exclude(pk=self.instance.pk).exists():
+                self.add_error(
+                    "slug",
+                    f"The slug \"{slug}\" is taken. Enter a different one.",
+                )
+            else:
+                cleaned["slug"] = slug
+        return cleaned

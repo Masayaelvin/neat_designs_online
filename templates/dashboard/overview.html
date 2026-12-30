@@ -219,14 +219,13 @@
   </div>
 </section>
 
-{{ chart_json|safe_json|json_script:"dash-series" }}
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/charts.js' %}"></script>
+<script src="{% static 'js/charts.js' %}?v=20261230"></script>
 <script>
   window.DASH_DATA = {
-    series: JSON.parse(document.getElementById('dash-series').textContent),
+    series: {{ chart_json|safe_json }},
     categories: {{ categories|safe_json }},
     category_center: "{{ category_center|escapejs }}",
     currency: "{{ currency|escapejs }}",

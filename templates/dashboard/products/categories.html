@@ -21,6 +21,10 @@
         <h3>Categories</h3>
         <p>Pick every category this product belongs to. Sub-categories are listed under their parent.</p>
       </div>
+      <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:category_create' %}?next={{ request.get_full_path|urlencode }}">
+        {% include "dashboard/includes/icon.html" with name="plus" %}
+        Add Category
+      </a>
     </div>
 
     <div class="panel__body">
@@ -57,9 +61,8 @@
           </div>
         {% empty %}
           <p class="empty">
-            No categories exist yet. Create them in the
-            <a href="{% url 'admin:catalogue_category_changelist' %}">Django admin</a>,
-            then come back to this step.
+            No categories exist yet.
+            <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:category_create' %}?next={{ request.get_full_path|urlencode }}">Add Category</a>
           </p>
         {% endfor %}
       </div>

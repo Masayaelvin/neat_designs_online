@@ -1,0 +1,71 @@
+{% extends "dashboard/base.html" %}
+
+{% block content %}
+<section class="view is-active" id="view-categories">
+  <div class="chart-card">
+    <div class="chart-card__head">
+      <div>
+        <h3>Categories</h3>
+        <p>{{ rows|length }} shown &middot; subcategories are indented under their parent</p>
+      </div>
+      <div class="row gap-8" style="flex-wrap:wrap">
+        <form method="get" class="row gap-8">
+          <input class="input" style="width:200px;height:38px" type="search" name="q" value="{{ query }}" placeholder="Search categories">
+          <select class="select" name="status" onchange="this.form.submit()">
+            <option value="all">All statuses</option>
+            <option value="active"{% if status == "active" %} selected{% endif %}>Active</option>
+            <option value="inactive"{% if status == "inactive" %} selected{% endif %}>Inactive</option>
+          </select>
+        </form>
+        {% if can_add %}
+          <a class="btn btn--primary btn--sm" href="{% url 'dashboard:category_create' %}">
+            {% include "dashboard/includes/icon.html" with name="plus" %}
+            Add Category
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Name</th><th>Slug</th><th class="num">Products</th><th class="num">Subcategories</th><th class="num">Order</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td style="padding-left:{{ row.indent|add:16 }}px">
+                <div class="cust">
+                  {% if row.obj.image %}<img class="thumb" src="{{ row.obj.image.url }}" alt="">{% endif %}
+                  <b><a href="{% url 'dashboard:category_detail' row.obj.pk %}">{{ row.obj.name }}</a></b>
+                </div>
+              </td>
+              <td class="small muted mono">{{ row.obj.slug }}</td>
+              <td class="num">{{ row.product_count }}</td>
+              <td class="num">{{ row.child_count }}</td>
+              <td class="num">{{ row.obj.display_order }}</td>
+              <td>{% if row.obj.is_active %}<span class="badge badge--success">Active</span>{% else %}<span class="badge badge--neutral">Inactive</span>{% endif %}</td>
+              <td>
+                <div class="row-actions">
+                  <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:category_detail' row.obj.pk %}">View</a>
+                  {% if can_change %}<a class="btn btn--ghost btn--sm" href="{% url 'dashboard:category_edit' row.obj.pk %}">Edit</a>{% endif %}
+                  {% if can_delete %}
+                    <form method="post" action="{% url 'dashboard:category_delete' row.obj.pk %}" class="inline-form"
+                          data-confirm="Delete “{{ row.obj.name }}”? {{ row.product_count }} product(s) lose this category. This cannot be undone."
+                          data-confirm-title="Delete category" data-confirm-label="Delete">
+                      {% csrf_token %}
+                      <button class="btn btn--ghost btn--sm btn--delete" type="submit">Delete</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7"><p class="empty">{% if query or status != "all" %}No categories match.{% else %}No categories yet.{% endif %}</p></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endblock %}
