@@ -35,7 +35,7 @@ function areaChart(container, labels, series, opts = {}) {
   const iw = W - P.l - P.r, ih = H - P.t - P.b;
 
   const all = series.flatMap(s => s.data);
-  const max = Math.max(...all) * 1.12;
+  const max = Math.max(...all, 1) * 1.12;
   const min = 0;
   const x = i => P.l + (labels.length === 1 ? iw / 2 : (i / (labels.length - 1)) * iw);
   const y = v => P.t + ih - ((v - min) / (max - min)) * ih;

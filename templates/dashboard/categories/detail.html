@@ -1,0 +1,58 @@
+{% extends "dashboard/base.html" %}
+
+{% block content %}
+<section class="view is-active">
+  <div class="row between gap-12" style="margin-bottom:18px;flex-wrap:wrap">
+    <a class="btn btn--ghost btn--sm" href="{% url 'dashboard:categories' %}">
+      {% include "dashboard/includes/icon.html" with name="arrow-left" %}
+      All categories
+    </a>
+    <div class="row gap-8">
+      {% if can_add %}<a class="btn btn--ghost btn--sm" href="{% url 'dashboard:category_create' %}?parent={{ category.pk }}">Add subcategory</a>{% endif %}
+      {% if can_change %}<a class="btn btn--primary btn--sm" href="{% url 'dashboard:category_edit' category.pk %}">Edit</a>{% endif %}
+      {% if can_delete %}
+        <form method="post" action="{% url 'dashboard:category_delete' category.pk %}" class="inline-form"
+              data-confirm="Delete “{{ category.name }}”? {{ products|length }} product(s) lose this category. This cannot be undone."
+              data-confirm-title="Delete category" data-confirm-label="Delete">
+          {% csrf_token %}
+          <button class="btn btn--ghost btn--sm btn--delete" type="submit">Delete</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="panel">
+      <div class="panel__head">
+        <div><h3>{{ category.name }}</h3><p>{{ path }}</p></div>
+        {% if category.is_active %}<span class="badge badge--success">Active</span>{% else %}<span class="badge badge--neutral">Inactive</span>{% endif %}
+      </div>
+      <div class="panel__body">
+        {% if category.image %}<img class="form-preview" src="{{ category.image.url }}" alt="{{ category.name }}">{% endif %}
+        <dl class="kv">
+          <dt>Slug</dt><dd class="mono">{{ category.slug }}</dd>
+          <dt>Parent</dt><dd>{% if category.parent %}<a href="{% url 'dashboard:category_detail' category.parent.pk %}">{{ category.parent.name }}</a>{% else %}None (top level){% endif %}</dd>
+          <dt>Display order</dt><dd>{{ category.display_order }}</dd>
+          <dt>Description</dt><dd>{{ category.description|default:"—"|linebreaksbr }}</dd>
+          <dt>Created</dt><dd>{{ category.created_at|date:"d M Y, H:i" }}</dd>
+          <dt>Updated</dt><dd>{{ category.updated_at|date:"d M Y, H:i" }}</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel__head"><div><h3>Subcategories</h3></div></div>
+      <div class="panel__body">
+        {% for child in children %}
+          <a class="chip" href="{% url 'dashboard:category_detail' child.pk %}">{{ child.name }}</a>
+        {% empty %}<p class="muted">None.</p>{% endfor %}
+      </div>
+      <div class="panel__head"><div><h3>Products</h3><p>{{ products|length }} assigned directly</p></div></div>
+      <div class="panel__body">
+        {% for product in products %}
+          <a class="chip" href="{% url 'dashboard:product_detail' product.pk %}">{{ product.name }}</a>
+        {% empty %}<p class="muted">None.</p>{% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

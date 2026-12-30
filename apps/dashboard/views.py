@@ -85,6 +85,7 @@ NAV = [
         [
             ("orders", "Orders", "orders", "bag"),
             ("products", "Products", "products", "bag2"),
+            ("categories", "Categories", "categories", "folder"),
             ("customers", "Customers", "customers", "users"),
             ("delivery", "Delivery", "delivery", "store"),
         ],
@@ -107,6 +108,8 @@ def shell_context(request, *, active, title, subtitle):
                 visible = user.has_perm("orders.view_order")
             elif key == "products":
                 visible = user.has_perm("catalogue.view_product")
+            elif key == "categories":
+                visible = user.has_perm("catalogue.view_category")
             elif key == "customers":
                 visible = user.has_perm("customers.view_customerprofile")
             elif key == "delivery":

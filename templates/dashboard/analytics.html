@@ -102,14 +102,13 @@
   </div>
 </section>
 
-{{ chart_json|safe_json|json_script:"an-series" }}
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/charts.js' %}"></script>
+<script src="{% static 'js/charts.js' %}?v=20261230"></script>
 <script>
   window.DASH_DATA = {
-    series: JSON.parse(document.getElementById('an-series').textContent),
+    series: {{ chart_json|safe_json }},
     currency: "{{ currency|escapejs }}",
     funnel: {{ funnel|safe_json }}
   };
